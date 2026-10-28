@@ -10,17 +10,26 @@ import bpy
 
 from common import camera as camera_utils
 from common import imaging, materials, render, scene
+from harness import metrics as measure
+from harness import runs
 
 PROJECTION_DEFAULT = "dimetric"
 AZIMUTH_OFFSET_DEFAULT = 45.0
 SAMPLES_DEFAULT = 128
 
+VIEW_ORDER = ("north", "east", "south", "west")
 
-def run(module, config, output_dir, projection=PROJECTION_DEFAULT,
+
+class BuildError(Exception):
+    """The asset's build() raised; the original exception is chained as the cause."""
+
+
+def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
         samples=SAMPLES_DEFAULT, azimuth_offset=AZIMUTH_OFFSET_DEFAULT):
-    """Render one asset through the full pipeline. Returns a result dict.
+    """Render one asset through the full pipeline and return its outputs, relative to output_dir.
 
-    The dict is structured from the start so Phase 5 only needs to serialise it.
+    ``metrics`` is filled in as each measurement becomes available, so a run that fails part-way
+    still reports what was measured before the failure.
     """
     # 1. Clear scene.
     scene.clear_scene()
@@ -34,10 +43,9 @@ def run(module, config, output_dir, projection=PROJECTION_DEFAULT,
     # 3. Run build() — camera/lights do not exist yet, so the asset cannot touch them.
     try:
         module.build(palette)
-    except Exception as exc:
-        raise RuntimeError("build() raised an exception: {}: {}".format(
-            type(exc).__name__, exc
-        )) from exc
+    except BaseException as exc:  # including SystemExit from a stray exit() call
+        raise BuildError("build() raised {}: {}".format(type(exc).__name__, exc)) from exc
+    metrics["object_count"], metrics["bbox"] = measure.scene_extent(bpy.context.scene.objects)
 
     # 4. Focus empty.
     bpy.ops.object.empty_add(location=(0.0, 0.0, config["focus_height"]))
@@ -61,24 +69,15 @@ def run(module, config, output_dir, projection=PROJECTION_DEFAULT,
     )
 
     # 9. Contact sheet.
-    sheet_path = os.path.join(output_dir, "all-directions.png")
-    imaging.stitch_grid(
-        [rendered[name] for name in ("north", "east", "south", "west")],
-        sheet_path,
-        name="AllDirections",
-    )
+    sheet_path = os.path.join(output_dir, runs.SHEET_FILENAME)
+    imaging.stitch_grid([rendered[name] for name in VIEW_ORDER], sheet_path, name="AllDirections")
+    metrics["alpha_coverage"] = measure.alpha_coverage(sheet_path)
 
     # 10. Save blend.
-    asset_stem = os.path.splitext(os.path.basename(getattr(module, "__file__", None) or "asset"))[0]
-    blend_filename = "{}.blend".format(asset_stem)
-    render.save_blend(output_dir, blend_filename)
+    render.save_blend(output_dir, runs.BLEND_FILENAME)
 
     return {
-        "asset": getattr(module, "__file__", None),
-        "views": rendered,
-        "sheet": sheet_path,
-        "blend": os.path.join(output_dir, blend_filename),
-        "config": config,
-        "projection": projection,
-        "samples": samples,
+        "sheet": runs.SHEET_FILENAME,
+        "views": [os.path.relpath(rendered[name], output_dir) for name in VIEW_ORDER],
+        "blend": runs.BLEND_FILENAME,
     }

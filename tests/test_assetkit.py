@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import SCRIPTS_DIR, blender_executable
+from conftest import SCRIPTS_DIR, runner
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -121,15 +121,7 @@ def test_assetkit_primitives(blender_path, tmp_path):
     script.write_text(_EXERCISE_SCRIPT.format(scripts_dir=str(SCRIPTS_DIR)))
 
     result = subprocess.run(
-        [
-            blender_path,
-            "--background",
-            "--factory-startup",
-            "--gpu-backend",
-            "opengl",
-            "--python",
-            str(script),
-        ],
+        [blender_path, *runner.BLENDER_FLAGS, "--python", str(script)],
         capture_output=True,
         text=True,
         timeout=120,

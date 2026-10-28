@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from conftest import ASSETS, VIEWS, expected_outputs
+from conftest import VIEWS, expected_outputs, runs
 
 
 def test_asset_exits_cleanly(rendered_asset):
@@ -28,7 +28,7 @@ def test_writes_expected_outputs(rendered_asset):
 
 def test_saves_blend_file(rendered_asset):
     asset, output_dir, _ = rendered_asset
-    blend = Path(output_dir) / ASSETS[asset]["blend"]
+    blend = Path(output_dir) / runs.BLEND_FILENAME
     assert blend.exists()
     assert blend.stat().st_size > 0
     # The harness disables Blender's own backup, which would append a digit to the extension.

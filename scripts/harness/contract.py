@@ -32,12 +32,17 @@ def load_asset(path):
     if spec is None:
         raise ContractError("Cannot create module spec from path: {!r}".format(path))
     module = importlib.util.module_from_spec(spec)
+    # No __pycache__ beside the asset: a run directory should hold only what the run produced.
+    write_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
     try:
         spec.loader.exec_module(module)
     except Exception as exc:
         raise ContractError(
             "Asset raised on import: {}: {}".format(type(exc).__name__, exc)
         ) from exc
+    finally:
+        sys.dont_write_bytecode = write_bytecode
     return module
 
 

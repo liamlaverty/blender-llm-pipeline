@@ -1,13 +1,8 @@
 """End-to-end runner tests via Blender subprocess."""
 
-from pathlib import Path
-
 import pytest
 
-from conftest import VIEWS, run_harness
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-FIXTURES_DIR = REPO_ROOT / "tests" / "fixtures"
+from conftest import FIXTURES_DIR, VIEWS, run_harness
 
 
 # ---------------------------------------------------------------------------
@@ -61,9 +56,8 @@ def test_build_error_gives_nonzero_exit(blender_path, tmp_path):
 
 def test_build_error_prints_traceback(blender_path, tmp_path):
     result = run_harness(FIXTURES_DIR / "build_error_asset.py", tmp_path)
-    assert "Traceback" in result.stdout or "RuntimeError" in result.stdout, (
-        "expected traceback in stdout:\n" + result.stdout[-4000:]
-    )
+    assert "Traceback" in result.stdout, "expected traceback in stdout:\n" + result.stdout[-4000:]
+    assert "intentionally failed" in result.stdout, "traceback should carry the asset's own error"
 
 
 def test_build_error_leaves_no_blend(blender_path, tmp_path):

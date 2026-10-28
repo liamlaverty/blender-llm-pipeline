@@ -1,8 +1,7 @@
 """Shared fixtures for the Blender render tests."""
 
 import os
-import shutil
-import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,7 +9,15 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 WORKSPACE_DIR = REPO_ROOT / "workspace"
-HARNESS_SCRIPT = SCRIPTS_DIR / "harness" / "run_asset.py"
+FIXTURES_DIR = REPO_ROOT / "tests" / "fixtures"
+
+# The harness's host-side modules never import bpy, so the tests can drive them directly.
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from harness import runner, runs  # noqa: E402
+
+blender_executable = runner.blender_executable
 REFERENCES_ROOT = Path(__file__).resolve().parent / "references"
 
 # Low enough to keep the suite quick, high enough that Freestyle and the toon bands still show.
@@ -18,19 +25,11 @@ SMOKE_SAMPLES = 8
 PROJECTION = "dimetric"
 VIEWS = ("north", "east", "south", "west")
 
-DEFAULT_BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
-
-SHEET = "all-directions.png"
-
 # Keys match the directories under tests/references/<set>/.
 ASSETS = {
-    "toon-cube": {"source": "toon_cube.py", "blend": "toon_cube.blend"},
-    "toon-house": {"source": "toon_house.py", "blend": "toon_house.blend"},
+    "toon-cube": "toon_cube.py",
+    "toon-house": "toon_house.py",
 }
-
-
-def blender_executable():
-    return os.environ.get("BLENDER") or shutil.which("blender") or DEFAULT_BLENDER
 
 
 def reference_set():
@@ -42,40 +41,25 @@ def reference_set():
 REFERENCE_DIR = REFERENCES_ROOT / reference_set()
 
 
-def run_harness(asset_path, output_dir, samples=SMOKE_SAMPLES, extra_args=()):
-    """Render any asset file through the harness headlessly and return the completed process."""
-    command = [
-        blender_executable(),
-        "--background",
-        "--factory-startup",
-        # 3.6.5 crashes during Metal backend detection on macOS, so force OpenGL.
-        "--gpu-backend",
-        "opengl",
-        "--python",
-        str(HARNESS_SCRIPT),
-        "--",
-        "--asset",
-        str(asset_path),
-        "--out",
-        str(output_dir),
-        "--projection",
-        PROJECTION,
-        "--samples",
-        str(samples),
-        *extra_args,
-    ]
-    return subprocess.run(command, capture_output=True, text=True, timeout=1800)
+def run_harness(asset_path, output_dir, samples=SMOKE_SAMPLES):
+    """Render any asset file into ``output_dir`` as a run directory; return the completed process.
+
+    The process's stdout holds Blender's stdout and stderr combined.
+    """
+    return runner.launch(
+        asset_path, output_dir, samples=samples, projection=PROJECTION, timeout=1800
+    )
 
 
-def render_asset(asset, output_dir, samples=SMOKE_SAMPLES, extra_args=()):
+def render_asset(asset, output_dir, samples=SMOKE_SAMPLES):
     """Render one registered workspace asset."""
-    return run_harness(WORKSPACE_DIR / ASSETS[asset]["source"], output_dir, samples, extra_args)
+    return run_harness(WORKSPACE_DIR / ASSETS[asset], output_dir, samples)
 
 
 def expected_outputs(asset, output_dir):
     output_dir = Path(output_dir)
     paths = [output_dir / "looking-{}".format(view) / "{}.png".format(PROJECTION) for view in VIEWS]
-    paths.append(output_dir / SHEET)
+    paths.append(output_dir / runs.SHEET_FILENAME)
     return paths
 
 

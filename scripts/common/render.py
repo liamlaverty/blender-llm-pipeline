@@ -62,26 +62,12 @@ def render_cardinal_views(camera, target, light_rig, projection, azimuth_offset,
     return rendered
 
 
-def next_version_path(blend_path):
-    stem, extension = os.path.splitext(blend_path)
-    index = 1
-    while os.path.exists("{}-{:03d}{}".format(stem, index, extension)):
-        index += 1
-    return "{}-{:03d}{}".format(stem, index, extension)
-
-
 def save_blend(output_dir, filename):
     os.makedirs(output_dir, exist_ok=True)
     blend_path = os.path.join(output_dir, filename)
 
-    # Blender's own backup would append a digit to the extension (.blend1), so keep prior
-    # saves as <name>-001.blend instead.
+    # Each run has its own directory, so Blender's .blend1 backup would only be clutter.
     bpy.context.preferences.filepaths.save_version = 0
-    if os.path.exists(blend_path):
-        previous_path = next_version_path(blend_path)
-        os.rename(blend_path, previous_path)
-        print("Previous blend file kept as: {}".format(previous_path))
-
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     print("Blend file saved to: {}".format(blend_path))
     return blend_path

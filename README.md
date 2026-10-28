@@ -29,13 +29,27 @@ Each asset is one Python file in [workspace/](workspace/) that describes only *w
 (see [Writing an asset](#writing-an-asset)). The harness does everything else: camera, lights,
 render settings, outlines, the four views, the contact sheet and the `.blend`.
 
-The `--` separator is required: Blender consumes everything before it, and the harness parses
-everything after it.
+Render one with the launcher. It runs in your normal Python, starts a fresh headless Blender, and
+writes everything into a new run directory under `runs/`:
+
+```sh
+python scripts/harness/runner.py --asset workspace/toon_house.py --samples 16
+# ok  4.59s  coverage=0.4027 objects=62 bbox=[6.7, 6.7, 3.9]  runs/toon-house/20261028T150149Z-000
+```
+
+It takes `--projection`, `--samples` and `--azimuth-offset` (below), plus `--runs-root` to put runs
+somewhere other than `runs/`. Set `BLENDER` to choose the binary; `BLENDER=scripts/blender-docker`
+renders in the container. The exit code is 0 when the run's status is `ok`, otherwise 1, and the
+traceback is printed.
+
+The launcher applies Blender's flags itself and runs the harness entrypoint inside Blender. You can
+also call that entrypoint directly, which is what the launcher does underneath. The `--` separator
+is required: Blender consumes everything before it, and the harness parses everything after it.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender \
   --background --factory-startup --gpu-backend opengl \
-  --python scripts/harness/run_asset.py -- --asset workspace/toon_house.py --out assets/toon-house
+  --python scripts/harness/run_asset.py -- --asset workspace/toon_house.py --out "$TMPDIR/try"
 ```
 
 Flag-by-flag:
@@ -47,6 +61,9 @@ Flag-by-flag:
 | `--gpu-backend opengl` | **Required on macOS.** Blender 3.6.5 crashes at startup during Metal backend detection; forcing OpenGL avoids it |
 | `--python scripts/harness/run_asset.py` | The harness entrypoint, the same for every asset |
 | `-- <args>` | Arguments for the harness |
+
+Called directly, there is no `blender.log` (only the launcher can capture Blender's own output), and
+`--out` must not already hold a `result.json`.
 
 ### The assets
 
@@ -60,27 +77,24 @@ Flag-by-flag:
 | Argument | Default | Meaning |
 | --- | --- | --- |
 | `--asset` | *(required)* | Path to the asset file |
-| `--out` | *(required)* | Directory to write results into |
+| `--out` | *(required, `run_asset.py` only)* | Run directory to write into. Refused if it already holds a `result.json` |
 | `--projection` | `dimetric` | `dimetric` (2:1, ~26.57° elevation), `isometric` (true 35.26°), or `perspective` |
 | `--samples` | `128` | Cycles sample count. Use 8–16 for quick iteration |
 | `--azimuth-offset` | `45` | Degrees added to each cardinal angle. `0` looks straight down an axis and shows only two faces; `45` gives the three-quarter view |
 
 Outline width and framing are not flags. They belong to the asset, in its `CONFIG`.
 
-The exit code is 0 on success and 1 on any failure. A contract violation or an exception raised in
-`build()` prints a traceback.
-
 Examples:
 
 ```sh
 # Fast preview
-... -- --asset workspace/toon_house.py --out "$TMPDIR/try" --samples 16
+python scripts/harness/runner.py --asset workspace/toon_house.py --samples 16
 
 # True isometric
-... -- --asset workspace/toon_cube.py --out "$TMPDIR/try" --projection isometric
+python scripts/harness/runner.py --asset workspace/toon_cube.py --projection isometric
 
 # Flat-on cardinal views instead of three-quarter
-... -- --asset workspace/toon_house.py --out "$TMPDIR/try" --azimuth-offset 0
+python scripts/harness/runner.py --asset workspace/toon_house.py --azimuth-offset 0
 ```
 
 ---
@@ -143,24 +157,60 @@ take `name` first and return the object.
 
 ## Output
 
+Every render gets its own directory, and nothing changes it once `result.json` is written. `runs/`
+is git-ignored and grows with every render; delete old runs whenever you like.
+
 ```
-<out>/
+runs/toon-house/20261028T150149Z-000/      UTC start time, then a counter for same-second runs
+  asset.py                       byte-exact copy of the source that was rendered
   looking-north/dimetric.png     camera south of the subject, pointing north
   looking-east/dimetric.png
   looking-south/dimetric.png
   looking-west/dimetric.png
   all-directions.png             2x2 contact sheet
-  toon_house.blend               the scene as last rendered, named after the asset file
-  toon_house-001.blend           previous run in the same directory, incrementing
+  asset.blend                    the rendered scene
+  result.json                    what happened (below)
+  blender.log                    Blender's full stdout and stderr
 ```
+
+`result.json` is written even when the run fails. Every field is always present, and is `null` when
+unknown. Paths are relative to the run directory.
+
+```json
+{
+  "status": "ok",
+  "asset": "toon-house",
+  "iteration": null,
+  "duration_s": 4.59,
+  "traceback": null,
+  "blender_version": "3.6.5",
+  "render": { "projection": "dimetric", "samples": 8, "azimuth_offset": 45.0 },
+  "config": { "ortho_scale": 9.5, "focus_height": 1.6, "line_thickness": 3.0 },
+  "outputs": { "sheet": "all-directions.png", "views": ["looking-north/dimetric.png", "..."], "blend": "asset.blend" },
+  "metrics": { "alpha_coverage": 0.4027, "object_count": 62, "bbox": [6.7, 6.7, 3.9] }
+}
+```
+
+| `status` | Meaning |
+| --- | --- |
+| `ok` | Rendered |
+| `contract_error` | The file failed to load or broke the contract. `config`, `outputs` and `metrics` are `null` |
+| `build_error` | `build()` raised (or tried to exit) |
+| `render_error` | Anything after `build()` failed, or Blender died without reporting |
+| `timeout` | Reserved for the loop driver (Phase 6) |
+
+`traceback` is the verbatim Python traceback whenever the status isn't `ok`. The metrics are cheap
+checks for degenerate results:
+- `alpha_coverage` is the fraction of non-transparent pixels in the contact sheet. Near 0 means
+  nothing is in frame; near 1 means the asset overflows it.
+- `object_count` is the number of objects `build()` created.
+- `bbox` is their combined size in metres, or `null` if there are none.
 
 Notes on conventions:
 
 - **+Y is north.** Directory names describe where the camera *points*, not where it sits.
 - PNGs are RGBA with a **transparent background** (`film_transparent`), ready to drop into a game.
-- Re-rendering into the same `--out` renames the existing `.blend` to the next free `-001`, `-002`,
-  … and writes a fresh one. Blender's own backup (which would append a digit to the extension,
-  `.blend1`) is disabled.
+- Blender's own `.blend1` backup is disabled; run directories already keep the history.
 
 ---
 
@@ -185,25 +235,29 @@ workspace/            asset files: CONFIG, PALETTE, build(palette). The only fil
 scripts/
   assetkit/           the only API an asset file may import
   harness/            loads, validates and renders any asset file
-    run_asset.py      Blender entrypoint: --asset <file> --out <dir>
+    runner.py         host-side launcher: allocates a run dir, runs Blender, captures blender.log
+    run_asset.py      Blender entrypoint: --asset <file> --out <run dir>; always writes result.json
     contract.py       load_asset, validate, CONFIG_SCHEMA, ContractError
     pipeline.py       clear → materials → build() → focus → camera → lights → render → sheet → blend
+    metrics.py        alpha_coverage, scene_extent (object count, bbox)
+    runs.py           run-dir naming and result.json; no bpy, so shared by host and Blender
   common/             render internals behind the harness and assetkit
     camera.py         PROJECTIONS, CARDINAL_VIEWS, add_camera, aim_camera
     cli.py            script_argv (handles the "--" split)
     geometry.py       add_box, make_mesh, mesh_from_polygons, duplicate, set_face_materials, primitives
     imaging.py        load_pixels, stitch_grid (numpy, via Blender image datablocks)
     materials.py      make_toon_material
-    paths.py          REPO_ROOT, ASSETS_DIR
+    paths.py          REPO_ROOT, ASSETS_DIR, RUNS_DIR
     render.py         configure_render, enable_outlines, render_cardinal_views, save_blend
     scene.py          clear_scene, add_lights, set_ambient
   blender-docker      runs Blender in the pinned container (see Running in Docker)
 docker/blender/       Dockerfile for that container
 tests/                pytest suite, fixtures and per-environment visual baselines
+runs/                 one directory per render (git-ignored)
 ```
 
-`run_asset.py` puts `scripts/` on `sys.path`, so `harness`, `common` and `assetkit` resolve when run
-via `blender --python`. Asset files are loaded by path and their directory is never added to
+`runner.py` and `run_asset.py` put `scripts/` on `sys.path`, so `harness`, `common` and `assetkit`
+resolve both in the host Python and via `blender --python`. Asset files are loaded by path and their directory is never added to
 `sys.path`.
 
 ### How the rendering works
@@ -228,10 +282,12 @@ python -m pytest
 ```
 
 The suite renders every `workspace/` asset through the harness at `--samples 8` into temporary
-directories, so `assets/` is never touched. It asserts each asset exits cleanly, writes four cardinal
-PNGs plus its contact sheet and `.blend`, and leaves no `.blend1` behind. It also covers the
-contract, the `assetkit` surface, and the runner's handling of broken assets
-(`tests/fixtures/`).
+directories, so `assets/` and `runs/` are never touched. It asserts each asset exits cleanly, writes
+four cardinal PNGs plus its contact sheet and `.blend`, and leaves no `.blend1` behind. It also
+covers:
+- the contract and the `assetkit` surface
+- run directories: naming, immutability, `result.json` and metrics
+- how broken assets are recorded, using the fixtures in `tests/fixtures/`
 
 If Blender is not at the default macOS path, point the suite at it:
 
@@ -290,11 +346,10 @@ temp directory at their host paths, so absolute paths need no translating:
 BLENDER=scripts/blender-docker python -m pytest
 BLENDER=scripts/blender-docker python tests/capture_references.py   # record that baseline
 
-# A one-off render
-scripts/blender-docker --background --factory-startup --gpu-backend opengl \
-  --python scripts/harness/run_asset.py -- --asset tests/fixtures/minimal_asset.py --out "$TMPDIR/run"
+# A render into runs/
+BLENDER=scripts/blender-docker python scripts/harness/runner.py --asset workspace/toon_house.py
 ```
 
 Only the repo and `$TMPDIR` are visible inside the container, and its root filesystem is read-only.
-Pass an `--out` under one of them; anything else fails with "Read-only file system" rather than
+Run directories must be under one of them (`runs/` is); anything else fails with "Read-only file system" rather than
 silently disappearing with the container.
