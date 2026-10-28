@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Drop-in replacement for the Blender binary that runs the pinned image instead:
+#
+#   BLENDER=scripts/blender-docker python3.12 -m pytest
+#
+# Same arguments, exit code and output as the native binary. The repo and the temp directory are
+# mounted at their host paths, so the absolute paths the harness and tests pass need no rewriting.
+set -euo pipefail
+
+IMAGE="${BLENDER_DOCKER_IMAGE:-blender-llm-pipeline/blender:3.6.5}"
+
+repo="$(cd "$(dirname "$0")/.." && pwd -P)"
+# macOS's TMPDIR sits behind the /var -> /private/var symlink. pytest passes the resolved path and
+# tempfile the unresolved one, so mount it at both.
+tmp_logical="${TMPDIR:-/tmp}"
+tmp_logical="${tmp_logical%/}"
+tmp="$(cd "$tmp_logical" && pwd -P)"
+
+workdir="$(pwd -P)"
+case "$workdir" in
+    "$repo"|"$repo"/*|"$tmp"|"$tmp"/*) ;;
+    *) workdir="$repo" ;;
+esac
+
+mounts=(-v "$repo:$repo")
+case "$tmp" in
+    "$repo"/*) ;;
+    *)
+        mounts+=(-v "$tmp:$tmp")
+        [ "$tmp_logical" != "$tmp" ] && mounts+=(-v "$tmp:$tmp_logical")
+        ;;
+esac
+
+# A read-only root means a write outside the mounts fails loudly instead of vanishing with the
+# container. Blender's own scratch space and HOME live in a tmpfs.
+exec docker run --rm -i \
+    --platform linux/amd64 \
+    --network none \
+    --read-only \
+    --tmpfs /tmp \
+    --user "$(id -u):$(id -g)" \
+    -e HOME=/tmp \
+    "${mounts[@]}" \
+    -w "$workdir" \
+    "$IMAGE" "$@"

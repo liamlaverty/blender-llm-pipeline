@@ -175,7 +175,7 @@ BLENDER=/path/to/blender python -m pytest
 ### Visual regression
 
 [tests/test_visual_regression.py](tests/test_visual_regression.py) compares fresh renders against a
-recorded baseline in `tests/references/`, failing if the mean per-channel difference exceeds
+recorded baseline in `tests/references/<set>/`, failing if the mean per-channel difference exceeds
 `1.0/255`. Cycles is deterministic for a fixed seed, so any real difference is a genuine change.
 
 The baseline is **not** in version control (`.gitignore` excludes `*.png`) and is only valid for the
@@ -189,4 +189,44 @@ python tests/capture_references.py toon-house   # just one
 Without it the regression tests skip rather than fail. Re-run the capture whenever a visual change
 is intentional.
 
+Each environment keeps its own baseline, because the macOS and Linux builds differ by a few pixels.
+`<set>` is `host` for a native Blender and `docker-linux-amd64` when `BLENDER` points at
+`scripts/blender-docker` (see below). Override it with `BLENDER_REFERENCE_SET=<name>`.
+
 ---
+
+## Running in Docker
+
+The same pinned Blender 3.6.5 runs headless in a container, with no network access and as your
+own user. Blender publishes no Linux arm64 build for 3.6.x, so on Apple Silicon the image is
+`linux/amd64` and needs Docker Desktop's Rosetta emulation. QEMU is far too slow, and Blender hangs
+under it.
+
+One-off setup:
+
+1. Docker Desktop → **Settings → General**: select the **Apple Virtualization framework** and turn
+   on **Use Rosetta for x86_64/amd64 emulation on Apple Silicon**.
+2. Build the image (about 2½ minutes; it downloads and checksum-verifies Blender):
+
+   ```sh
+   docker build --platform linux/amd64 -t blender-llm-pipeline/blender:3.6.5 docker/blender
+   docker run --rm --platform linux/amd64 blender-llm-pipeline/blender:3.6.5 --version
+   ```
+
+[scripts/blender-docker](scripts/blender-docker) is a drop-in replacement for the Blender binary.
+It takes the same arguments and returns the same exit code and output. It mounts the repo and your
+temp directory at their host paths, so absolute paths need no translating:
+
+```sh
+# Tests, against tests/references/docker-linux-amd64/
+BLENDER=scripts/blender-docker python -m pytest
+BLENDER=scripts/blender-docker python tests/capture_references.py   # record that baseline
+
+# A one-off render
+scripts/blender-docker --background --factory-startup --gpu-backend opengl \
+  --python scripts/harness/run_asset.py -- --asset tests/fixtures/minimal_asset.py --out "$TMPDIR/run"
+```
+
+Only the repo and `$TMPDIR` are visible inside the container, and its root filesystem is read-only.
+Pass an `--out` under one of them; anything else fails with "Read-only file system" rather than
+silently disappearing with the container.

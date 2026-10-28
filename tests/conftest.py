@@ -9,7 +9,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
-REFERENCE_DIR = Path(__file__).resolve().parent / "references"
+REFERENCES_ROOT = Path(__file__).resolve().parent / "references"
 
 # Low enough to keep the suite quick, high enough that Freestyle and the toon bands still show.
 SMOKE_SAMPLES = 8
@@ -30,6 +30,15 @@ ASSETS = {
 
 def blender_executable():
     return os.environ.get("BLENDER") or shutil.which("blender") or DEFAULT_BLENDER
+
+
+def reference_set():
+    # Pixels differ between the macOS build and the Linux build in Docker, so each keeps a baseline.
+    default = "docker-linux-amd64" if Path(blender_executable()).name == "blender-docker" else "host"
+    return os.environ.get("BLENDER_REFERENCE_SET", default)
+
+
+REFERENCE_DIR = REFERENCES_ROOT / reference_set()
 
 
 def render_asset(asset, output_dir, samples=SMOKE_SAMPLES, extra_args=()):
