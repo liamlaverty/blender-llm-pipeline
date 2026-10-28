@@ -5,7 +5,6 @@ Run headless:
         --gpu-backend opengl --python scripts/toon_house.py -- --projection dimetric
 """
 
-import math
 import os
 import sys
 
@@ -13,9 +12,9 @@ import bpy
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from assetkit import add_box, duplicate, make_toon_material, mesh_from_polygons
 from common import camera as camera_utils
-from common import cli, imaging, materials, paths, render, scene
-from common.geometry import add_box
+from common import cli, imaging, paths, render, scene
 
 WALL_HALF = 1.0
 WALL_HEIGHT = 2.0
@@ -60,15 +59,7 @@ def add_roof(material):
         (0, 4, 3),
         (1, 2, 5),
     ]
-
-    mesh = bpy.data.meshes.new("RoofMesh")
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-
-    roof = bpy.data.objects.new("Roof", mesh)
-    bpy.context.collection.objects.link(roof)
-    roof.data.materials.append(material)
-    return roof
+    return mesh_from_polygons("Roof", verts, faces, material)
 
 
 def build_house(palette):
@@ -121,12 +112,12 @@ def add_fence(material):
     rail_depth = 0.04
     rail_levels = (FENCE_HEIGHT * 0.25, FENCE_HEIGHT * 0.62)
 
-    # (axis the run travels along, fixed coordinate, picket rotation)
+    # (axis the run travels along, fixed coordinate, picket rotation in degrees)
     sides = (
         ("x", -PLOT_HALF, 0.0),
         ("x", PLOT_HALF, 0.0),
-        ("y", -PLOT_HALF, math.radians(90.0)),
-        ("y", PLOT_HALF, math.radians(90.0)),
+        ("y", -PLOT_HALF, 90.0),
+        ("y", PLOT_HALF, 90.0),
     )
 
     steps = int((PLOT_HALF * 2.0) / PICKET_SPACING)
@@ -138,10 +129,7 @@ def add_fence(material):
             if is_gate_side and abs(run) < GATE_HALF:
                 continue
             location = (run, fixed, 0.0) if axis == "x" else (fixed, run, 0.0)
-            picket = bpy.data.objects.new("Picket", mesh)
-            picket.location = location
-            picket.rotation_euler[2] = rotation_z
-            bpy.context.collection.objects.link(picket)
+            duplicate(mesh, location, rotation_z)
 
         segments = (
             [(-PLOT_HALF, -GATE_HALF), (GATE_HALF, PLOT_HALF)]
@@ -197,7 +185,7 @@ def main():
 
     scene.clear_scene()
     palette = {
-        name: materials.make_toon_material(name, colour) for name, colour in COLOURS.items()
+        name: make_toon_material(name, colour) for name, colour in COLOURS.items()
     }
     build_house(palette)
     build_garden(palette)

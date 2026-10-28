@@ -10,8 +10,9 @@ import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from assetkit import make_cube, make_toon_material
 from common import camera as camera_utils
-from common import cli, geometry, materials, paths, render, scene
+from common import cli, paths, render, scene
 
 
 def parse_args():
@@ -26,7 +27,7 @@ def main():
     args = parse_args()
 
     scene.clear_scene()
-    cube = geometry.make_cube(material_factory=materials.make_toon_material, name="ToonCube")
+    cube = make_cube(material_factory=make_toon_material, name="ToonCube")
     camera = camera_utils.add_camera(args.projection)
     light_rig = scene.add_lights()
     scene.set_ambient(0.5)
