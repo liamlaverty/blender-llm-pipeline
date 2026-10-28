@@ -1,4 +1,4 @@
-"""Cell-shaded version of the simple cube: flat colour bands plus black outlines on every edge.
+"""Cell-shaded cube with a colour per face: flat colour bands plus black outlines on every edge.
 
 Run headless:
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \\

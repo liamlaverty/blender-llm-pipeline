@@ -25,7 +25,7 @@ Check your version:
 
 ## Running a scene script
 
-All three scripts take the same shape. The `--` separator is required: Blender consumes everything
+Both scripts take the same shape. The `--` separator is required: Blender consumes everything
 before it, and the script parses everything after it.
 
 ```sh
@@ -48,22 +48,21 @@ Flag-by-flag:
 
 | Script | Produces | Output directory |
 | --- | --- | --- |
-| [scripts/simple_cube.py](scripts/simple_cube.py) | Cube with a different colour per face | `assets/simple-cube/` |
-| [scripts/toon_cube.py](scripts/toon_cube.py) | The same cube, cel-shaded with black outlines | `assets/toon-cube/` |
+| [scripts/toon_cube.py](scripts/toon_cube.py) | Cube with a different colour per face, cel-shaded with black outlines | `assets/toon-cube/` |
 | [scripts/toon_house.py](scripts/toon_house.py) | Cartoon house: gable roof, door, windows, chimney, grass, gravel path, picket fence | `assets/toon-house/` |
 
 ### Script arguments
 
-Shared by all three:
+Shared by both:
 
 | Argument | Default | Meaning |
 | --- | --- | --- |
 | `--projection` | `dimetric` | `dimetric` (2:1, ~26.57° elevation), `isometric` (true 35.26°), or `perspective` |
 | `--samples` | `128` | Cycles sample count. Use 8–16 for quick iteration |
-| `--azimuth-offset` | `0` for `simple_cube`, `45` for the toon scripts | Degrees added to each cardinal angle. `0` looks straight down an axis and shows only two faces; `45` gives the three-quarter view |
+| `--azimuth-offset` | `45` | Degrees added to each cardinal angle. `0` looks straight down an axis and shows only two faces; `45` gives the three-quarter view |
 | `--output-dir` | `assets/<scene-name>` | Where to write results |
 
-Toon scripts add:
+Both also take:
 
 | Argument | Default | Meaning |
 | --- | --- | --- |
@@ -125,10 +124,9 @@ materials fall back to grey.
 
 ```
 scripts/
-  simple_cube.py      scene scripts: geometry + a small main()
-  toon_cube.py
+  toon_cube.py        scene scripts: geometry + a small main()
   toon_house.py
-  common/             shared pipeline, imported by all three
+  common/             shared pipeline, imported by both
     camera.py         PROJECTIONS, CARDINAL_VIEWS, add_camera, aim_camera
     cli.py            base_parser, parse_args (handles the "--" split)
     geometry.py       FACE_COLOURS, face_key, add_box, make_cube

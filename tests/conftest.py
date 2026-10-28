@@ -19,7 +19,6 @@ VIEWS = ("north", "east", "south", "west")
 DEFAULT_BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
 
 ASSETS = {
-    "simple-cube": {"script": "simple_cube.py", "blend": "simple-cube.blend", "sheet": None},
     "toon-cube": {"script": "toon_cube.py", "blend": "toon-cube.blend", "sheet": None},
     "toon-house": {
         "script": "toon_house.py",
