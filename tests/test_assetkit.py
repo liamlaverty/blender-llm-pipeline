@@ -17,10 +17,11 @@ EXPECTED_ALL = frozenset([
     "add_cylinder",
     "add_sphere",
     "duplicate",
-    "make_cube",
+    "make_mesh",
     "make_toon_material",
     "mesh_from_polygons",
     "radians",
+    "set_face_materials",
 ])
 
 # ---------------------------------------------------------------------------
@@ -60,7 +61,8 @@ _EXERCISE_SCRIPT = textwrap.dedent("""\
 
     from assetkit import (
         add_box, add_cone, add_cylinder, add_sphere,
-        duplicate, make_cube, make_toon_material, mesh_from_polygons, radians,
+        duplicate, make_mesh, make_toon_material, mesh_from_polygons, radians,
+        set_face_materials,
     )
 
     bpy.ops.object.select_all(action='SELECT')
@@ -78,16 +80,32 @@ _EXERCISE_SCRIPT = textwrap.dedent("""\
     mesh_from_polygons('Poly', verts, faces, mat)
 
     src = add_box('Src', (0, 5, 0), (1, 1, 1), mat)
-    duplicate(src, (3, 5, 0), rotation_z=45.0)
+    dup = duplicate(src, (3, 5, 0), rotation_z=45.0)
 
-    make_cube(material_factory=make_toon_material)
+    # make_mesh places nothing; only its duplicates appear in the scene.
+    before = len(bpy.context.scene.objects)
+    shared = make_mesh('Shared', verts, faces, mat)
+    assert len(bpy.context.scene.objects) == before, 'make_mesh must not place an object'
+    copy = duplicate(shared, (6, 5, 0))
+    assert copy.data == shared and copy.data.materials[0] == mat
+
+    blue = make_toon_material('Blue', (0.0, 0.0, 1.0, 1.0))
+    faced = add_box('Faced', (9, 5, 0), (1, 1, 1), mat)
+    set_face_materials(faced, {{'north': blue}})
+    by_direction = {{
+        tuple(round(c) for c in p.normal): faced.data.materials[p.material_index]
+        for p in faced.data.polygons
+    }}
+    assert by_direction[(0, 1, 0)] == blue, 'north face not assigned'
+    assert by_direction[(0, -1, 0)] == mat, 'unnamed faces must keep the base material'
+    try:
+        set_face_materials(faced, {{'up': blue}})
+    except ValueError as exc:
+        assert 'north' in str(exc), 'error should list the valid directions'
+    else:
+        raise AssertionError('unknown direction accepted')
 
     # Verify rotation_z=45 was converted from degrees, not left as radians.
-    dup = bpy.data.objects['Src.001'] if 'Src.001' in bpy.data.objects else None
-    if dup is None:
-        # Blender may name it differently; search by location.
-        dup = next((o for o in bpy.data.objects if abs(o.location.x - 3) < 0.01), None)
-    assert dup is not None, 'duplicate object not found'
     import math
     assert abs(dup.rotation_euler[2] - math.radians(45.0)) < 1e-5, (
         'rotation_z not converted from degrees: got ' + str(dup.rotation_euler[2])

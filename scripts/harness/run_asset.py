@@ -21,6 +21,7 @@ if _SCRIPTS_DIR not in sys.path:
 from harness.contract import ContractError, load_and_validate
 from harness.pipeline import AZIMUTH_OFFSET_DEFAULT, PROJECTION_DEFAULT, SAMPLES_DEFAULT, run
 from common import camera as camera_utils
+from common import cli
 
 
 def _parse_args():
@@ -41,9 +42,7 @@ def _parse_args():
         default=AZIMUTH_OFFSET_DEFAULT,
         dest="azimuth_offset",
     )
-    # Blender swallows its own argv; only the arguments after "--" belong to this script.
-    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    return parser.parse_args(argv)
+    return parser.parse_args(cli.script_argv())
 
 
 def main():

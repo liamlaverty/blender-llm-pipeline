@@ -3,15 +3,6 @@
 import bpy
 
 
-def make_material(name, colour):
-    material = bpy.data.materials.new(name=name)
-    material.use_nodes = True
-    bsdf = material.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = colour
-    bsdf.inputs["Roughness"].default_value = 0.4
-    return material
-
-
 def make_toon_material(name, colour):
     material = bpy.data.materials.new(name="Toon{}".format(name))
     material.use_nodes = True

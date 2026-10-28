@@ -1,4 +1,4 @@
-"""Shared fixtures for the Blender scene-script tests."""
+"""Shared fixtures for the Blender render tests."""
 
 import os
 import shutil
@@ -9,6 +9,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
+WORKSPACE_DIR = REPO_ROOT / "workspace"
+HARNESS_SCRIPT = SCRIPTS_DIR / "harness" / "run_asset.py"
 REFERENCES_ROOT = Path(__file__).resolve().parent / "references"
 
 # Low enough to keep the suite quick, high enough that Freestyle and the toon bands still show.
@@ -18,13 +20,12 @@ VIEWS = ("north", "east", "south", "west")
 
 DEFAULT_BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
 
+SHEET = "all-directions.png"
+
+# Keys match the directories under tests/references/<set>/.
 ASSETS = {
-    "toon-cube": {"script": "toon_cube.py", "blend": "toon-cube.blend", "sheet": None},
-    "toon-house": {
-        "script": "toon_house.py",
-        "blend": "toon-house.blend",
-        "sheet": "all-directions.png",
-    },
+    "toon-cube": {"source": "toon_cube.py", "blend": "toon_cube.blend"},
+    "toon-house": {"source": "toon_house.py", "blend": "toon_house.blend"},
 }
 
 
@@ -41,8 +42,8 @@ def reference_set():
 REFERENCE_DIR = REFERENCES_ROOT / reference_set()
 
 
-def render_asset(asset, output_dir, samples=SMOKE_SAMPLES, extra_args=()):
-    """Run one scene script headlessly and return the completed process."""
+def run_harness(asset_path, output_dir, samples=SMOKE_SAMPLES, extra_args=()):
+    """Render any asset file through the harness headlessly and return the completed process."""
     command = [
         blender_executable(),
         "--background",
@@ -51,24 +52,30 @@ def render_asset(asset, output_dir, samples=SMOKE_SAMPLES, extra_args=()):
         "--gpu-backend",
         "opengl",
         "--python",
-        str(SCRIPTS_DIR / ASSETS[asset]["script"]),
+        str(HARNESS_SCRIPT),
         "--",
+        "--asset",
+        str(asset_path),
+        "--out",
+        str(output_dir),
         "--projection",
         PROJECTION,
         "--samples",
         str(samples),
-        "--output-dir",
-        str(output_dir),
         *extra_args,
     ]
     return subprocess.run(command, capture_output=True, text=True, timeout=1800)
 
 
+def render_asset(asset, output_dir, samples=SMOKE_SAMPLES, extra_args=()):
+    """Render one registered workspace asset."""
+    return run_harness(WORKSPACE_DIR / ASSETS[asset]["source"], output_dir, samples, extra_args)
+
+
 def expected_outputs(asset, output_dir):
     output_dir = Path(output_dir)
     paths = [output_dir / "looking-{}".format(view) / "{}.png".format(PROJECTION) for view in VIEWS]
-    if ASSETS[asset]["sheet"]:
-        paths.append(output_dir / ASSETS[asset]["sheet"])
+    paths.append(output_dir / SHEET)
     return paths
 
 

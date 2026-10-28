@@ -1,11 +1,11 @@
-"""Smoke tests: every scene script renders four cardinal views and saves a blend."""
+"""Smoke tests: every workspace asset renders four cardinal views and saves a blend."""
 
 from pathlib import Path
 
 from conftest import ASSETS, VIEWS, expected_outputs
 
 
-def test_script_exits_cleanly(rendered_asset):
+def test_asset_exits_cleanly(rendered_asset):
     asset, _, result = rendered_asset
     assert result.returncode == 0, "{} failed:\n{}".format(asset, result.stdout[-4000:])
     assert "Traceback" not in result.stdout

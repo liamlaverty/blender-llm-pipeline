@@ -2,17 +2,14 @@
 
 import bpy
 
-from . import materials
-
-# Face colours keyed by the axis the face normal points along.
-FACE_COLOURS = {
-
-    "+X": ("Red", (0.85, 0.10, 0.10, 1.0)),
-    "-X": ("Green", (0.10, 0.70, 0.20, 1.0)),
-    "+Y": ("Blue", (0.10, 0.30, 0.90, 1.0)),
-    "-Y": ("Yellow", (1.00, 0.85, 0.10, 1.0)),
-    "+Z": ("Magenta", (0.85, 0.15, 0.75, 1.0)),
-    "-Z": ("Cyan", (0.10, 0.80, 0.85, 1.0)),
+# Compass name for the axis each face normal points along; +Y is north.
+FACE_DIRECTIONS = {
+    "+X": "east",
+    "-X": "west",
+    "+Y": "north",
+    "-Y": "south",
+    "+Z": "top",
+    "-Z": "bottom",
 }
 
 
@@ -31,33 +28,53 @@ def add_box(name, location, dimensions, material, rotation_z=0.0):
     return box
 
 
-def make_cube(material_factory=materials.make_material, name="SimpleCube"):
-    bpy.ops.mesh.primitive_cube_add(size=2.0, location=(0, 0, 0))
-    cube = bpy.context.active_object
-    cube.name = name
+def set_face_materials(obj, materials):
+    """Give faces their own material by the direction they face, in the object's own axes.
+
+    ``materials`` maps any of ``FACE_DIRECTIONS``' compass names to a material; faces not named
+    keep the object's existing material.  Returns the object.
+    """
+    unknown = sorted(set(materials) - set(FACE_DIRECTIONS.values()))
+    if unknown:
+        raise ValueError(
+            "Unknown face direction(s) {}; use {}.".format(
+                unknown, sorted(FACE_DIRECTIONS.values())
+            )
+        )
 
     slots = {}
-    for key, (colour_name, colour) in FACE_COLOURS.items():
-        slots[key] = len(cube.data.materials)
-        cube.data.materials.append(material_factory(colour_name, colour))
+    for direction, material in materials.items():
+        slots[direction] = len(obj.data.materials)
+        obj.data.materials.append(material)
 
-    for polygon in cube.data.polygons:
-        polygon.material_index = slots[face_key(polygon.normal)]
-    return cube
+    for polygon in obj.data.polygons:
+        direction = FACE_DIRECTIONS[face_key(polygon.normal)]
+        if direction in slots:
+            polygon.material_index = slots[direction]
+    return obj
+
+
+def make_mesh(name, verts, faces, material):
+    """Build mesh data from vertex/face lists without placing it in the scene.
+
+    Place copies with ``duplicate``.  Faces must be wound so all normals point outwards; Freestyle
+    crease detection depends on correct winding.  Returns the mesh.
+    """
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    mesh.materials.append(material)
+    return mesh
 
 
 def mesh_from_polygons(name, verts, faces, material):
-    """Build a mesh object from vertex/face lists.
+    """Build a mesh object from vertex/face lists, wound as for ``make_mesh``.
 
-    Faces must be wound so all normals point outwards; Freestyle crease
-    detection depends on correct winding.  Returns the linked object.
+    Returns the linked object.
     """
-    mesh = bpy.data.meshes.new(name + "Mesh")
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
+    mesh = make_mesh(name + "Mesh", verts, faces, material)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
-    obj.data.materials.append(material)
     return obj
 
 

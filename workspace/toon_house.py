@@ -1,20 +1,23 @@
-"""Cell-shaded cartoon house: cube walls, gable roof, door, windows, chimney, garden and fence.
+"""Cell-shaded cartoon house: cube walls, gable roof, door, windows, chimney, garden and fence."""
 
-Run headless:
-    /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \\
-        --gpu-backend opengl --python scripts/toon_house.py -- --projection dimetric
-"""
+from assetkit import add_box, duplicate, make_mesh, mesh_from_polygons
 
-import os
-import sys
+CONFIG = {
+    "ortho_scale": 9.5,
+    "focus_height": 1.6,
+    "line_thickness": 3.0,
+}
 
-import bpy
-
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-from assetkit import add_box, duplicate, make_toon_material, mesh_from_polygons
-from common import camera as camera_utils
-from common import cli, imaging, paths, render, scene
+PALETTE = {
+    "Walls": (0.93, 0.87, 0.72, 1.0),
+    "Roof": (0.75, 0.18, 0.15, 1.0),
+    "Door": (0.45, 0.25, 0.12, 1.0),
+    "Window": (0.55, 0.82, 0.95, 1.0),
+    "Chimney": (0.55, 0.30, 0.25, 1.0),
+    "Grass": (0.22, 0.58, 0.20, 1.0),
+    "Path": (0.62, 0.61, 0.58, 1.0),
+    "Fence": (0.95, 0.95, 0.90, 1.0),
+}
 
 WALL_HALF = 1.0
 WALL_HEIGHT = 2.0
@@ -28,17 +31,6 @@ FENCE_HEIGHT = 0.8
 PICKET_WIDTH = 0.26
 PICKET_THICKNESS = 0.10
 PICKET_SPACING = 0.55
-
-COLOURS = {
-    "Walls": (0.93, 0.87, 0.72, 1.0),
-    "Roof": (0.75, 0.18, 0.15, 1.0),
-    "Door": (0.45, 0.25, 0.12, 1.0),
-    "Window": (0.55, 0.82, 0.95, 1.0),
-    "Chimney": (0.55, 0.30, 0.25, 1.0),
-    "Grass": (0.22, 0.58, 0.20, 1.0),
-    "Path": (0.62, 0.61, 0.58, 1.0),
-    "Fence": (0.95, 0.95, 0.90, 1.0),
-}
 
 
 def add_roof(material):
@@ -81,7 +73,7 @@ def build_house(palette):
     add_box("WindowWest", (-WALL_HALF, 0.0, 1.35), (0.12, 0.5, 0.5), palette["Window"])
 
 
-def make_picket_mesh():
+def make_picket_mesh(material):
     half_w = PICKET_WIDTH / 2.0
     half_t = PICKET_THICKNESS / 2.0
     shoulder = FENCE_HEIGHT - PICKET_WIDTH
@@ -97,16 +89,11 @@ def make_picket_mesh():
     verts = [(x, -half_t, z) for x, z in profile] + [(x, half_t, z) for x, z in profile]
     faces = [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9)]
     faces += [(i, (i + 1) % 5, (i + 1) % 5 + 5, i + 5) for i in range(5)]
-
-    mesh = bpy.data.meshes.new("PicketMesh")
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-    return mesh
+    return make_mesh("PicketMesh", verts, faces, material)
 
 
 def add_fence(material):
-    mesh = make_picket_mesh()
-    mesh.materials.append(material)
+    mesh = make_picket_mesh(material)
 
     rail_height = 0.06
     rail_depth = 0.04
@@ -164,54 +151,6 @@ def build_garden(palette):
     add_fence(palette["Fence"])
 
 
-def add_focus(height=1.6):
-    bpy.ops.object.empty_add(location=(0.0, 0.0, height))
-    focus = bpy.context.active_object
-    focus.name = "Focus"
-    return focus
-
-
-def parse_args():
-    parser = cli.base_parser(
-        __doc__, os.path.join(paths.ASSETS_DIR, "toon-house"), azimuth_offset=45.0
-    )
-    parser.add_argument("--line-thickness", type=float, default=3.0, help="Outline width in pixels.")
-    parser.add_argument("--ortho-scale", type=float, default=9.5, help="Orthographic framing width.")
-    return cli.parse_args(parser)
-
-
-def main():
-    args = parse_args()
-
-    scene.clear_scene()
-    palette = {
-        name: make_toon_material(name, colour) for name, colour in COLOURS.items()
-    }
+def build(palette):
     build_house(palette)
     build_garden(palette)
-    focus = add_focus()
-
-    camera = camera_utils.add_camera(args.projection, ortho_scale=args.ortho_scale)
-    light_rig = scene.add_lights()
-    scene.set_ambient(0.5)
-    render.configure_render(args.samples)
-    render.enable_outlines(args.line_thickness)
-
-    rendered = render.render_cardinal_views(
-        camera, focus, light_rig, args.projection, args.azimuth_offset, args.output_dir
-    )
-
-    sheet_path = os.path.join(args.output_dir, "all-directions.png")
-    imaging.stitch_grid(
-        [rendered[name] for name in ("north", "east", "south", "west")],
-        sheet_path,
-        name="AllDirections",
-    )
-    print("Contact sheet saved to: {}".format(sheet_path))
-
-    render.save_blend(args.output_dir, "toon-house.blend")
-
-
-if __name__ == "__main__":
-    main()
-    sys.exit(0)

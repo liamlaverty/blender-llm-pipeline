@@ -16,8 +16,9 @@ from common.geometry import (
     add_cylinder as _add_cylinder,
     add_sphere as _add_sphere,
     duplicate as _duplicate,
-    make_cube,
+    make_mesh,
     mesh_from_polygons,
+    set_face_materials,
 )
 from common.geometry import add_box as _add_box
 from common.materials import make_toon_material
@@ -28,10 +29,11 @@ __all__ = [
     "add_cylinder",
     "add_sphere",
     "duplicate",
-    "make_cube",
+    "make_mesh",
     "make_toon_material",
     "mesh_from_polygons",
     "radians",
+    "set_face_materials",
 ]
 
 #: Convenience re-export so asset files never need ``import math``.
