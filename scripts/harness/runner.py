@@ -16,6 +16,8 @@ import os
 import shutil
 import subprocess
 import sys
+import time
+import uuid
 
 _SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS_DIR not in sys.path:
@@ -41,13 +43,22 @@ def launch(asset_path, run_dir, samples=None, projection=None, azimuth_offset=No
     """Render ``asset_path`` into the existing, empty ``run_dir``; return the completed process.
 
     The process's stdout holds stdout and stderr combined, exactly as written to blender.log.
+    After ``timeout`` seconds Blender is killed and the run is recorded with status "timeout".
     """
     run_dir = str(run_dir)
     if os.path.exists(runs.result_path(run_dir)):
         raise ValueError("{} already holds a result; run directories are immutable".format(run_dir))
 
+    blender = blender or blender_executable()
+    env = dict(os.environ)
+    container = None
+    if os.path.basename(blender) == "blender-docker":
+        # Killing the docker CLI leaves its container running, so name it to remove it on timeout.
+        container = "blender-llm-{}".format(uuid.uuid4().hex[:12])
+        env["BLENDER_DOCKER_NAME"] = container
+
     command = [
-        blender or blender_executable(),
+        blender,
         *BLENDER_FLAGS,
         "--python",
         RUN_ASSET,
@@ -66,29 +77,45 @@ def launch(asset_path, run_dir, samples=None, projection=None, azimuth_offset=No
         if value is not None:
             command += [flag, str(value)]
 
-    completed = subprocess.run(
+    started = time.monotonic()
+    process = subprocess.Popen(
         command,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
         errors="replace",
-        timeout=timeout,
+        env=env,
     )
+    timed_out = False
+    try:
+        output, _ = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        if container:
+            subprocess.run(["docker", "rm", "-f", container], capture_output=True)
+        process.kill()
+        output, _ = process.communicate()
+    duration = round(time.monotonic() - started, 2)
+
     with open(os.path.join(run_dir, runs.LOG_FILENAME), "x") as log:
-        log.write(completed.stdout)
+        log.write(output)
 
     if not os.path.exists(runs.result_path(run_dir)):
-        tail = "\n".join(completed.stdout.splitlines()[-_LOG_TAIL_LINES:])
+        tail = "\n".join(output.splitlines()[-_LOG_TAIL_LINES:])
         result = runs.new_result(runs.asset_name(asset_path))
-        result["status"] = "render_error"
         result["iteration"] = iteration
-        result["traceback"] = (
-            "Blender exited with code {} without writing {}. Last lines of {}:\n{}".format(
-                completed.returncode, runs.RESULT_FILENAME, runs.LOG_FILENAME, tail
+        result["duration_s"] = duration
+        if timed_out:
+            result["status"] = "timeout"
+            reason = "Killed after the {}s timeout.".format(timeout)
+        else:
+            result["status"] = "render_error"
+            reason = "Blender exited with code {} without writing {}.".format(
+                process.returncode, runs.RESULT_FILENAME
             )
-        )
+        result["traceback"] = "{} Last lines of {}:\n{}".format(reason, runs.LOG_FILENAME, tail)
         runs.write_result(run_dir, result)
-    return completed
+    return subprocess.CompletedProcess(command, process.returncode, output)
 
 
 def new_run(asset_path, runs_root=paths.RUNS_DIR, **launch_kwargs):
@@ -98,7 +125,14 @@ def new_run(asset_path, runs_root=paths.RUNS_DIR, **launch_kwargs):
     return run_dir
 
 
-def _summary(run_dir, result):
+def _display_path(path):
+    path = os.path.abspath(str(path))
+    relative = os.path.relpath(path)
+    return path if relative.startswith(os.pardir) else relative
+
+
+def summary(run_dir, result):
+    """One line per run: status, duration, the cheap metrics and where it lives."""
     metrics = result["metrics"] or {}
     return "{status}  {duration}s  coverage={coverage} objects={objects} bbox={bbox}  {run_dir}".format(
         status=result["status"],
@@ -106,7 +140,7 @@ def _summary(run_dir, result):
         coverage=metrics.get("alpha_coverage"),
         objects=metrics.get("object_count"),
         bbox=metrics.get("bbox"),
-        run_dir=os.path.relpath(run_dir),
+        run_dir=_display_path(run_dir),
     )
 
 
@@ -127,7 +161,7 @@ def main():
         azimuth_offset=args.azimuth_offset,
     )
     result = runs.read_result(run_dir)
-    print(_summary(run_dir, result))
+    print(summary(run_dir, result))
     if result["traceback"]:
         print(result["traceback"])
     sys.exit(0 if result["status"] == "ok" else 1)

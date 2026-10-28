@@ -23,6 +23,9 @@ case "$workdir" in
 esac
 
 mounts=(-v "$repo:$repo")
+# runner.py names the container so it can remove it on timeout; killing this CLI alone would not.
+name=()
+[ -n "${BLENDER_DOCKER_NAME:-}" ] && name=(--name "$BLENDER_DOCKER_NAME")
 case "$tmp" in
     "$repo"/*) ;;
     *)
@@ -34,6 +37,7 @@ esac
 # A read-only root means a write outside the mounts fails loudly instead of vanishing with the
 # container. Blender's own scratch space and HOME live in a tmpfs.
 exec docker run --rm -i \
+    ${name[@]+"${name[@]}"} \
     --platform linux/amd64 \
     --network none \
     --read-only \

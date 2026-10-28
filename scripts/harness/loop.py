@@ -1,0 +1,264 @@
+"""The autoresearch loop: rewrite an asset, render it, read the result, repeat.
+
+    python scripts/harness/loop.py --asset toon-house --iterations 10 [--samples 16] [--timeout 300]
+
+Runs in the host Python. Each iteration:
+
+1. reads ``workspace/<asset>.py``;
+2. asks the rewriter for new source, given the previous iteration (None on the first);
+3. writes that source back over ``workspace/<asset>.py``;
+4. renders it in a fresh Blender process, into a fresh run directory;
+5. reads that run's result.json and decides whether to stop.
+
+The rewriter is the one seam a language-model integration plugs into: any callable
+``rewrite(source, previous) -> str``, where ``previous`` is the last ``Iteration`` (its run directory
+holds the renders to look at). Returning ``NO_CHANGE`` keeps the source as it is. This module never
+imports a model client and makes no network calls.
+
+The loop overwrites ``workspace/<asset>.py`` in place, so an interrupted loop leaves the last
+attempt there. Every attempt's exact source is kept in its run directory as ``asset.py``.
+"""
+
+import argparse
+import collections
+import datetime
+import importlib
+import json
+import os
+import shutil
+import sys
+
+_SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from common import paths
+from harness import runner, runs
+
+WORKSPACE_DIR = os.path.join(paths.REPO_ROOT, "workspace")
+PUBLISHED_MANIFEST = "published.json"
+
+SAMPLES_DEFAULT = 16
+TIMEOUT_DEFAULT = 300.0
+MAX_CONSECUTIVE_FAILURES_DEFAULT = 3
+
+NO_CHANGE = None
+
+Iteration = collections.namedtuple("Iteration", "index run_dir result")
+Outcome = collections.namedtuple("Outcome", "iterations winner stop_reason published")
+
+
+def noop_rewriter(source, previous):
+    """Keep the source as it is. Re-renders the same asset, e.g. to check determinism."""
+    return NO_CHANGE
+
+
+class ScriptedRewriter:
+    """Hand back a fixed sequence of sources, then stop changing anything. For tests."""
+
+    def __init__(self, sources):
+        self._sources = list(sources)
+        self.calls = []
+
+    def __call__(self, source, previous):
+        self.calls.append((source, previous))
+        return self._sources.pop(0) if self._sources else NO_CHANGE
+
+
+def default_accept(result):
+    """Rendered, and the asset neither vanished from the frame nor overflowed it."""
+    coverage = (result.get("metrics") or {}).get("alpha_coverage")
+    return result.get("status") == "ok" and coverage is not None and 0.05 < coverage < 0.9
+
+
+def resolve_asset(name_or_path):
+    """Accept ``toon-house``, ``toon_house`` or a path to the asset file."""
+    if os.path.isfile(name_or_path):
+        return os.path.abspath(name_or_path)
+    path = os.path.join(WORKSPACE_DIR, name_or_path.replace("-", "_") + ".py")
+    if not os.path.isfile(path):
+        raise FileNotFoundError("No asset file {} or {}".format(name_or_path, path))
+    return path
+
+
+def load_rewriter(spec):
+    """``noop``, or ``package.module:callable`` for a rewriter that lives outside the harness."""
+    if spec == "noop":
+        return noop_rewriter
+    module_name, _, attribute = spec.partition(":")
+    if not attribute:
+        raise ValueError("Rewriter must be 'noop' or 'module:callable', got {!r}".format(spec))
+    return getattr(importlib.import_module(module_name), attribute)
+
+
+def run_loop(asset_path, iterations, rewrite=noop_rewriter, accept=default_accept,
+             stop_on_accept=True, max_consecutive_failures=MAX_CONSECUTIVE_FAILURES_DEFAULT,
+             runs_root=paths.RUNS_DIR, assets_root=paths.ASSETS_DIR, publish_winner=True,
+             samples=SAMPLES_DEFAULT, timeout=TIMEOUT_DEFAULT, blender=None, log=print):
+    """Run up to ``iterations`` rewrite → render cycles and return an ``Outcome``.
+
+    Stops early on the first accepted run (unless ``stop_on_accept`` is False) or after
+    ``max_consecutive_failures`` runs in a row that did not render. The winner is the latest
+    accepted run; when there is one, it is published to ``assets_root/<asset>/``.
+    """
+    asset_path = os.path.abspath(str(asset_path))
+    asset = runs.asset_name(asset_path)
+    history = []
+    winner = None
+    failures = 0
+    stop_reason = "budget"
+
+    for index in range(1, iterations + 1):
+        with open(asset_path) as handle:
+            source = handle.read()
+        rewritten = rewrite(source, history[-1] if history else None)
+        if rewritten is not NO_CHANGE and rewritten != source:
+            if not isinstance(rewritten, str):
+                raise TypeError("Rewriter returned {!r}, not source text".format(type(rewritten)))
+            with open(asset_path, "w") as handle:
+                handle.write(rewritten)
+
+        run_dir = runner.new_run(
+            asset_path,
+            runs_root,
+            samples=samples,
+            iteration=index,
+            blender=blender,
+            timeout=timeout,
+        )
+        result = runs.read_result(run_dir)
+        iteration = Iteration(index, run_dir, result)
+        history.append(iteration)
+        log("[{}/{}] {}".format(index, iterations, runner.summary(run_dir, result)))
+
+        if accept(result):
+            winner = iteration
+            if stop_on_accept:
+                stop_reason = "accepted"
+                break
+        failures = 0 if result["status"] == "ok" else failures + 1
+        if failures >= max_consecutive_failures:
+            stop_reason = "failures"
+            break
+
+    published = None
+    if winner and publish_winner:
+        published = publish(winner.run_dir, assets_root, asset)
+
+    log(_final_summary(asset, history, winner, stop_reason, published))
+    return Outcome(history, winner, stop_reason, published)
+
+
+def publish(run_dir, assets_root, asset):
+    """Copy a run's outputs into ``assets_root/<asset>/`` as the current accepted result.
+
+    Only files a previous publish put there (listed in its manifest) are removed first; anything
+    else in the directory, such as a hand-edited .blend, is left alone.
+    """
+    target = os.path.join(str(assets_root), asset)
+    os.makedirs(target, exist_ok=True)
+    manifest_path = os.path.join(target, PUBLISHED_MANIFEST)
+
+    if os.path.exists(manifest_path):
+        with open(manifest_path) as handle:
+            previous = json.load(handle)
+        for relative in previous["files"]:
+            stale = os.path.join(target, relative)
+            if os.path.isfile(stale):
+                os.remove(stale)
+
+    files = []
+    for directory, _, names in os.walk(run_dir):
+        for name in sorted(names):
+            # The log is the run's diagnostic record, not part of the published asset.
+            if name == runs.LOG_FILENAME:
+                continue
+            source = os.path.join(directory, name)
+            relative = os.path.relpath(source, run_dir)
+            destination = os.path.join(target, relative)
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            shutil.copyfile(source, destination)
+            files.append(relative)
+
+    with open(manifest_path, "w") as handle:
+        json.dump(
+            {
+                "run": _portable_path(run_dir, target),
+                "published_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "files": sorted(files),
+            },
+            handle,
+            indent=2,
+        )
+        handle.write("\n")
+    return target
+
+
+def _portable_path(path, start):
+    """Relative to ``start`` when both sit in the repo, so the repo can move; otherwise absolute."""
+    path, start = os.path.abspath(str(path)), os.path.abspath(str(start))
+    inside = [os.path.commonpath([paths.REPO_ROOT, p]) == paths.REPO_ROOT for p in (path, start)]
+    return os.path.relpath(path, start) if all(inside) else path
+
+
+def _final_summary(asset, history, winner, stop_reason, published):
+    counts = collections.Counter(item.result["status"] for item in history)
+    lines = [
+        "{}: {} iteration(s), stopped on {} ({})".format(
+            asset,
+            len(history),
+            stop_reason,
+            ", ".join("{} {}".format(n, status) for status, n in sorted(counts.items())),
+        )
+    ]
+    if winner:
+        lines.append(
+            "accepted: iteration {}  {}".format(winner.index, _portable_path(winner.run_dir, os.getcwd()))
+        )
+    else:
+        lines.append("accepted: none")
+    if published:
+        lines.append("published: {}".format(_portable_path(published, os.getcwd())))
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Rewrite → render → inspect, repeated.")
+    parser.add_argument("--asset", required=True, help="Asset name (toon-house) or file path.")
+    parser.add_argument("--iterations", type=int, required=True, help="Iteration budget.")
+    parser.add_argument("--samples", type=int, default=SAMPLES_DEFAULT)
+    parser.add_argument("--timeout", type=float, default=TIMEOUT_DEFAULT, help="Seconds per render.")
+    parser.add_argument(
+        "--max-failures",
+        type=int,
+        default=MAX_CONSECUTIVE_FAILURES_DEFAULT,
+        help="Stop after this many failed renders in a row.",
+    )
+    parser.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="Use the whole budget instead of stopping at the first accepted run.",
+    )
+    parser.add_argument("--rewriter", default="noop", help="'noop' or 'package.module:callable'.")
+    parser.add_argument("--runs-root", default=paths.RUNS_DIR)
+    parser.add_argument("--assets-root", default=paths.ASSETS_DIR)
+    parser.add_argument("--no-publish", action="store_true", help="Don't copy the winner to assets/.")
+    args = parser.parse_args()
+
+    outcome = run_loop(
+        resolve_asset(args.asset),
+        args.iterations,
+        rewrite=load_rewriter(args.rewriter),
+        stop_on_accept=not args.keep_going,
+        max_consecutive_failures=args.max_failures,
+        runs_root=args.runs_root,
+        assets_root=args.assets_root,
+        publish_winner=not args.no_publish,
+        samples=args.samples,
+        timeout=args.timeout,
+    )
+    sys.exit(0 if outcome.winner else 1)
+
+
+if __name__ == "__main__":
+    main()

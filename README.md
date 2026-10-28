@@ -214,6 +214,57 @@ Notes on conventions:
 
 ---
 
+## Running the loop
+
+[scripts/harness/loop.py](scripts/harness/loop.py) repeats *rewrite → render → read the result*. It
+starts a fresh Blender process for every iteration:
+
+```sh
+python scripts/harness/loop.py --asset toon-house --iterations 10
+# [1/10] ok  4.74s  coverage=0.4027 objects=62 bbox=[6.7, 6.7, 3.9]  runs/toon-house/20261028T153150Z-000
+# toon-house: 1 iteration(s), stopped on accepted (1 ok)
+# accepted: iteration 1  runs/toon-house/20261028T153150Z-000
+# published: assets/toon-house
+```
+
+Each iteration hands the current `workspace/<asset>.py`, and the previous iteration, to a
+**rewriter**. The rewriter returns new source, which is written back over the workspace file and
+rendered into a new run directory. The loop stops at the first of:
+- the first **accepted** run: status `ok` and `0.05 < alpha_coverage < 0.9`;
+- **`--max-failures`** runs in a row that didn't render;
+- the end of the **iteration budget**.
+
+The accepted run is then **published**: copied into `assets/<asset>/`, minus `blender.log`, with a
+`published.json` naming the run it came from. Republishing removes only the files the previous
+publish wrote, so anything else you keep in that folder is left alone. The exit code is 0 if a run
+was accepted, otherwise 1.
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `--asset` | *(required)* | `toon-house`, `toon_house` or a path to the asset file |
+| `--iterations` | *(required)* | Iteration budget |
+| `--samples` | `16` | Cycles samples per iteration |
+| `--timeout` | `300` | Seconds per render before Blender is killed and the run recorded as `timeout` |
+| `--max-failures` | `3` | Stop after this many failed renders in a row |
+| `--keep-going` | off | Use the whole budget; the latest accepted run wins |
+| `--rewriter` | `noop` | `noop`, or `package.module:callable` |
+| `--runs-root`, `--assets-root` | `runs/`, `assets/` | Where run directories and published assets go |
+| `--no-publish` | off | Don't copy the winner into `assets/` |
+
+**The rewriter** is the one place a language model (or anything else) plugs in. It's any callable
+`rewrite(source, previous) -> str`:
+- `previous` is `None` on the first iteration. After that it's the last iteration's
+  `(index, run_dir, result)`, so a rewriter can read the traceback, the metrics and the renders
+  themselves.
+- Returning `None` keeps the source unchanged.
+- The built-in `noop` rewriter never changes anything, which is useful for re-rendering. Nothing in
+  `scripts/harness/` imports a model client or touches the network, and a test enforces that.
+
+> **The loop overwrites `workspace/<asset>.py`.** An interrupted loop leaves the last attempt
+> there. Every attempt's exact source is still in its run directory as `asset.py`.
+
+---
+
 ## Opening a result in the Blender GUI
 
 Open the `.blend`, then:
@@ -235,6 +286,7 @@ workspace/            asset files: CONFIG, PALETTE, build(palette). The only fil
 scripts/
   assetkit/           the only API an asset file may import
   harness/            loads, validates and renders any asset file
+    loop.py           the rewrite → render → inspect loop, stop conditions, publishing
     runner.py         host-side launcher: allocates a run dir, runs Blender, captures blender.log
     run_asset.py      Blender entrypoint: --asset <file> --out <run dir>; always writes result.json
     contract.py       load_asset, validate, CONFIG_SCHEMA, ContractError
