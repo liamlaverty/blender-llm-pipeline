@@ -48,11 +48,12 @@ def render_to(output_path):
     bpy.ops.render.render(write_still=True)
 
 
-def render_cardinal_views(camera, target, light_rig, projection, azimuth_offset, output_dir):
+def render_cardinal_views(camera, target, light_rig, projection, azimuth_offset, output_dir,
+                          distance=15.0):
     rendered = {}
     for name, azimuth in camera_utils.CARDINAL_VIEWS:
         angle = azimuth + azimuth_offset
-        camera_utils.aim_camera(camera, target, projection, angle)
+        camera_utils.aim_camera(camera, target, projection, angle, distance)
         light_rig.rotation_euler[2] = math.radians(angle)
 
         output_path = os.path.join(

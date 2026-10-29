@@ -22,10 +22,11 @@ CARDINAL_VIEWS = (
 )
 
 
-def add_camera(projection, ortho_scale=5.0):
+def add_camera(projection, ortho_scale=5.0, clip_end=100.0):
     bpy.ops.object.camera_add()
     camera = bpy.context.active_object
     bpy.context.scene.camera = camera
+    camera.data.clip_end = clip_end
 
     if projection == "perspective":
         camera.data.type = "PERSP"

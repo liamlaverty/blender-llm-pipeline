@@ -11,7 +11,7 @@ import bpy
 from common import camera as camera_utils
 from common import imaging, materials, render, scene
 from harness import metrics as measure
-from harness import runs, settings
+from harness import framing, runs, settings
 
 PROJECTION_DEFAULT = "dimetric"
 AZIMUTH_OFFSET_DEFAULT = 45.0
@@ -60,8 +60,9 @@ def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
     focus = bpy.context.active_object
     focus.name = "Focus"
 
-    # 5. Camera.
-    camera = camera_utils.add_camera(projection, ortho_scale=config["ortho_scale"])
+    # 5. Camera, far enough back that the whole asset is in front of it.
+    distance, clip_end = framing.camera_range(metrics["bounds"], config["focus_height"])
+    camera = camera_utils.add_camera(projection, ortho_scale=config["ortho_scale"], clip_end=clip_end)
 
     # 6. Lights and ambient.
     light_rig = scene.add_lights()
@@ -73,7 +74,7 @@ def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
 
     # 8. Cardinal views.
     rendered = render.render_cardinal_views(
-        camera, focus, light_rig, projection, azimuth_offset, output_dir
+        camera, focus, light_rig, projection, azimuth_offset, output_dir, distance
     )
 
     # 9. Contact sheet.
