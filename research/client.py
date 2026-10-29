@@ -26,6 +26,9 @@ from harness.loop import StopLoop
 from research.ledger import cost_usd
 
 TRANSIENT_STATUSES = {408, 409, 429}
+# An error sent inside an already-open stream arrives with HTTP status 200; its body says what it
+# was. These types mean "try again later", e.g. a local server unloading the model mid-reply.
+TRANSIENT_ERROR_TYPES = {"api_error", "overloaded_error", "rate_limit_error", "timeout_error"}
 FAILURE_STOPS = ("refusal", "max_tokens")
 BACKOFF_BASE_S = 2.0
 BACKOFF_CAP_S = 60.0
@@ -57,15 +60,28 @@ def _status(exc):
     return status if isinstance(status, int) else None
 
 
+# APITimeoutError subclasses APIConnectionError. A connection dropped mid-stream escapes the SDK as
+# the HTTP library's own TransportError (e.g. RemoteProtocolError), so that counts too. Matched by
+# name so tests need no SDK.
+_CONNECTION_ERRORS = {"APIConnectionError", "TransportError"}
+
+
 def is_connection_error(exc):
-    # APITimeoutError subclasses APIConnectionError. Matched by name so tests need no SDK.
-    return any(cls.__name__ == "APIConnectionError" for cls in type(exc).__mro__)
+    return any(cls.__name__ in _CONNECTION_ERRORS for cls in type(exc).__mro__)
+
+
+def _error_type(exc):
+    body = getattr(exc, "body", None)
+    error = body.get("error") if isinstance(body, dict) else None
+    return error.get("type") if isinstance(error, dict) else None
 
 
 def classify(exc):
     """``transient``, ``client``, or None for an exception that isn't an API error at all."""
     status = _status(exc)
     if status is not None:
+        if status < 400:  # an error event inside a stream
+            return "transient" if _error_type(exc) in TRANSIENT_ERROR_TYPES else "client"
         return "transient" if status in TRANSIENT_STATUSES or status >= 500 else "client"
     return "transient" if is_connection_error(exc) else None
 
@@ -96,20 +112,30 @@ def _blocks(message):
     return blocks
 
 
-def default_sdk():
+def default_sdk(provider=None):
+    """The SDK client: the Claude API by default, or an Anthropic-compatible server via ``provider``."""
     import anthropic  # only live calls need the SDK
 
-    return anthropic.Anthropic(max_retries=0)
+    provider = provider or {}
+    options = {"max_retries": 0}
+    if "timeout_s" in provider:
+        # The SDK gives up on a request after 10 minutes; a local model can take longer than that.
+        options["timeout"] = float(provider["timeout_s"])
+    if "base_url" in provider:
+        # A local server ignores the key, but the SDK insists on one.
+        options.update(base_url=provider["base_url"], api_key=provider.get("api_key", "local"))
+    return anthropic.Anthropic(**options)
 
 
 class ModelClient:
     """Calls ``sdk.beta.messages.stream(**request)`` with retries, ledger rows and transcripts."""
 
     def __init__(self, ledger, experiment_dir, prices, sdk=None, retry_limit_s=900.0,
-                 sleep=time.sleep, clock=time.monotonic, rng=None):
+                 sleep=time.sleep, clock=time.monotonic, rng=None, provider=None):
         self.ledger = ledger
         self.experiment_dir = experiment_dir
         self.prices = prices
+        self.provider = provider
         self._sdk = sdk
         self.retry_limit_s = retry_limit_s
         self.sleep = sleep
@@ -119,7 +145,7 @@ class ModelClient:
     @property
     def sdk(self):
         if self._sdk is None:
-            self._sdk = default_sdk()
+            self._sdk = default_sdk(self.provider)
         return self._sdk
 
     def call(self, request, role, loop, iteration=None, run_dir=None, outcome_on_failure="rewriter_failure"):

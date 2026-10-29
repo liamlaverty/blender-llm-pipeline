@@ -296,3 +296,53 @@ def test_the_api_key_never_reaches_the_container(blender_path, monkeypatch):
          "import os; print('KEY-PRESENT', 'ANTHROPIC_API_KEY' in os.environ)"],
         capture_output=True, text=True, timeout=300)
     assert "KEY-PRESENT False" in completed.stdout, completed.stdout[-2000:]
+
+
+# ---------------------------------------------------------------------------
+# Parsing replies from models without structured output (local servers).
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text, method", [
+    (json.dumps({"plan": "p", "source": "x = 1"}), "json"),
+    ("Here you go:\n```json\n" + json.dumps({"plan": "p", "source": "x = 1"}) + "\n```\n", "fenced_json"),
+    ("<think>hmm</think>" + json.dumps({"plan": "p", "source": "x = 1"}), "json"),
+    ("I made a box.\n\n```python\nx = 1\n```\n", "python_block"),
+    # Seen from Qwen: tags instead of a fence, and a fence nested inside the JSON string.
+    ("<plan>p</plan>\n<output>\n" + json.dumps({"plan": "p", "source": "x = 1"}) + "\n</output>", "embedded_json"),
+    ("```json\n" + json.dumps({"plan": "p", "source": "```python\nx = 1\n```"}) + "\n```",
+     "embedded_json+unfenced"),
+    (json.dumps({"plan": "p", "source": "```python\nx = 1\n```"}), "json+unfenced"),
+])
+def test_parse_response(text, method):
+    plan, source, used = rewriter.parse_response(text)
+    assert source.strip() == "x = 1" and used == method
+
+
+def test_parse_response_rejects_prose():
+    with pytest.raises(ValueError):
+        rewriter.parse_response("I can't help with that.")
+
+
+def test_a_lenient_parse_is_recorded(tmp_path):
+    reply = "```json\n" + json.dumps({"plan": "p", "source": GOOD}) + "\n```"
+    rewrite, _ = _rewriter(tmp_path, [message(text=reply)])
+    assert rewrite(SEED, None) == GOOD
+    events = [row["detail"] for row in Ledger(tmp_path / "ledger.jsonl").rows() if row["event"] == "lenient_parse"]
+    assert events == [{"method": "fenced_json"}]
+
+
+def test_max_tokens_comes_from_the_config(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD)], max_tokens=6000)
+    rewrite(SEED, None)
+    assert sdk.requests[0]["max_tokens"] == 6000
+
+
+def test_thinking_can_be_disabled_for_local_models(tmp_path):
+    models = {"rewriter": {"model": "claude-opus-5-5", "thinking": "disabled"}}
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD)], models=models)
+    rewrite(SEED, None)
+    assert sdk.requests[0]["thinking"] == {"type": "disabled"}
+    assert "effort" not in sdk.requests[0]["output_config"], "LM Studio maps any effort to reasoning on"
+    assert "format" in sdk.requests[0]["output_config"]
+    with pytest.raises(ValueError, match="thinking"):
+        _rewriter(tmp_path / "x", [], models={"rewriter": {"model": "claude-opus-5-5", "thinking": "on"}})

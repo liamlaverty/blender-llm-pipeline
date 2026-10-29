@@ -17,6 +17,7 @@ isn't inflated.
 
 import json
 import os
+import re
 import string
 
 from harness import contract
@@ -65,6 +66,70 @@ class RewriterFailure(Exception):
     """The model's response can't be used: a refusal, a max_tokens stop, or unparseable output."""
 
 
+_THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
+_FENCE = re.compile(r"```(\w*)\s*\n(.*?)```", re.DOTALL)
+
+
+def _plan_and_source(parsed):
+    if not isinstance(parsed, dict) or "plan" not in parsed or "source" not in parsed:
+        raise ValueError("not a {plan, source} object")
+    return str(parsed["plan"]), str(parsed["source"])
+
+
+def _embedded_json(text):
+    """The first ``{plan, source}`` object anywhere in ``text``, e.g. inside ``<output>`` tags."""
+    decoder = json.JSONDecoder()
+    for start in (match.start() for match in re.finditer(r"\{", text)):
+        try:
+            return _plan_and_source(decoder.raw_decode(text, start)[0])
+        except ValueError:
+            continue
+    raise ValueError("no {plan, source} object in the reply")
+
+
+def _unfence(source):
+    """``source`` without a code fence wrapped around the whole of it, and whether one was removed."""
+    match = re.fullmatch(r"\s*```\w*\s*\n(.*?)\n?```\s*", source, re.DOTALL)
+    return (match.group(1), True) if match else (source, False)
+
+
+def parse_response(text):
+    """``(plan, source, method)`` from the model's reply, or raise ValueError.
+
+    Claude's structured output always gives strict JSON (``method`` "json"). Local models can ignore
+    the schema, so fallbacks follow, each named in ``method`` so the ledger shows when they're used:
+    JSON inside a code fence, a JSON object anywhere in the reply, then the first ``python`` code
+    block as the source. A fence around the whole ``source`` value is removed and adds "+unfenced".
+    """
+    text = _THINK.sub("", text).strip()
+    plan, source, method = _parse(text)
+    source, unfenced = _unfence(source)
+    return plan, source, method + ("+unfenced" if unfenced else "")
+
+
+def _parse(text):
+    try:
+        return _plan_and_source(json.loads(text)) + ("json",)
+    except ValueError:
+        pass
+    fences = _FENCE.findall(text)
+    for language, body in fences:
+        if language in ("json", ""):
+            try:
+                return _plan_and_source(json.loads(body)) + ("fenced_json",)
+            except ValueError:
+                continue
+    try:
+        return _embedded_json(text) + ("embedded_json",)
+    except ValueError:
+        pass
+    for language, body in fences:
+        if language in ("python", "py"):
+            plan = _FENCE.sub("", text).strip()
+            return plan[:1000], body, "python_block"
+    raise ValueError("no JSON object or python code block in the reply")
+
+
 class Rewriter:
     def __init__(self, config, client=None):
         loop = config["loop"]
@@ -79,11 +144,19 @@ class Rewriter:
         settings = config["models"].get("rewriter", {})
         self.model = settings.get("model", DEFAULT_MODEL)
         self.effort = settings.get("effort", DEFAULT_EFFORT)
+        # "adaptive" for Claude (Opus 5.5 rejects anything else). "disabled" is for local reasoning
+        # models, which otherwise spend their whole token budget thinking. It also drops ``effort``:
+        # LM Studio maps any effort level to reasoning "on".
+        self.thinking = settings.get("thinking", "adaptive")
+        if self.thinking not in ("adaptive", "disabled"):
+            raise ValueError("models.rewriter.thinking must be 'adaptive' or 'disabled'")
         self.prompt_version = config["prompts"].get("rewriter", "v1")
         if self.model not in config["prices"]:
             raise ValueError("config.prices has no entry for {!r}; the budget cap needs it".format(self.model))
+        self.max_tokens = config.get("max_tokens") or MAX_TOKENS
         self.ledger = Ledger(loop["ledger_path"])
-        self.client = client or ModelClient(self.ledger, loop["experiment_dir"], config["prices"])
+        self.client = client or ModelClient(self.ledger, loop["experiment_dir"], config["prices"],
+                                            provider=config.get("provider"))
         self.system = system_prompt(self.prompt_version)
         self.turn_template = load_prompt("rewriter-turn", self.prompt_version)
         self.history = []        # every Iteration the loop has shown us, in order
@@ -157,11 +230,14 @@ class Rewriter:
     def _request(self, turn):
         return {
             "model": self.model,
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": self.max_tokens,
             "system": [{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
             "messages": [{"role": "user", "content": turn}],
-            "thinking": {"type": "adaptive", "display": "summarized"},
-            "output_config": {"effort": self.effort, "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+            "thinking": ({"type": "adaptive", "display": "summarized"} if self.thinking == "adaptive"
+                         else {"type": "disabled"}),
+            "output_config": dict(
+                {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+                **({"effort": self.effort} if self.thinking == "adaptive" else {})),
             "betas": [FALLBACK_BETA],
             "fallbacks": "default",
         }
@@ -180,12 +256,14 @@ class Rewriter:
         if call.failed:
             raise RewriterFailure(call.stop_reason)
         try:
-            parsed = json.loads(call.text)
-            return str(parsed["plan"]), str(parsed["source"])
-        except (ValueError, KeyError, TypeError) as exc:
-            # Structured output should make this impossible, so it's logged loudly.
+            plan, source, method = parse_response(call.text)
+        except ValueError as exc:
+            # Structured output should make this impossible on Claude, so it's logged loudly.
             self.ledger.event(self.loop_key, "unparseable_output", iteration=index, error=str(exc)[:300])
             raise RewriterFailure("unparseable output") from exc
+        if method != "json":
+            self.ledger.event(self.loop_key, "lenient_parse", iteration=index, method=method)
+        return plan, source
 
     def _precheck(self, source):
         """None if the source passes the host-side checks, else the message. Never executes it."""

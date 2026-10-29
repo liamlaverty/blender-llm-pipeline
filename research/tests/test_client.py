@@ -8,7 +8,8 @@ from harness.loop import StopLoop
 
 from research.client import ClientError, ModelClient, classify
 from research.ledger import Ledger
-from research.tests.fakes import APIConnectionError, APIStatusError, APITimeoutError, FakeSDK, message
+from research.tests.fakes import (APIConnectionError, APIStatusError, APITimeoutError, FakeSDK, RemoteProtocolError,
+                                  message)
 
 PRICES = {"claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.2, "cache_write": 5.0},
           "claude-opus-5": {"input": 5.0, "output": 25.0, "cache_read": 0.5, "cache_write": 6.25}}
@@ -39,6 +40,10 @@ def _client(tmp_path, script, retry_limit_s=900.0):
 @pytest.mark.parametrize("exc, kind", [
     (APIStatusError(529), "transient"), (APIStatusError(429), "transient"), (APIStatusError(500), "transient"),
     (APIStatusError(408), "transient"), (APIConnectionError(), "transient"), (APITimeoutError(), "transient"),
+    (RemoteProtocolError(), "transient"),
+    (APIStatusError(200, error_type="api_error"), "transient"),  # "Model unloaded." mid-stream
+    (APIStatusError(200, error_type="overloaded_error"), "transient"),
+    (APIStatusError(200, error_type="invalid_request_error"), "client"),
     (APIStatusError(400), "client"), (APIStatusError(401), "client"), (APIStatusError(404), "client"),
     (APIStatusError(413), "client"), (ValueError("bug"), None),
 ])

@@ -5,12 +5,13 @@ import types
 
 
 class APIStatusError(Exception):
-    """Shaped like anthropic.APIStatusError: a status code and response headers."""
+    """Shaped like anthropic.APIStatusError: a status code, response headers and the error body."""
 
-    def __init__(self, status_code, headers=None):
+    def __init__(self, status_code, headers=None, error_type=None):
         super().__init__("status {}".format(status_code))
         self.status_code = status_code
         self.response = types.SimpleNamespace(headers=headers or {})
+        self.body = {"type": "error", "error": {"type": error_type, "message": "…"}} if error_type else None
 
 
 class APIConnectionError(Exception):
@@ -19,6 +20,14 @@ class APIConnectionError(Exception):
 
 class APITimeoutError(APIConnectionError):
     pass
+
+
+class TransportError(Exception):
+    """Shaped like httpx's base transport error."""
+
+
+class RemoteProtocolError(TransportError):
+    """A connection dropped mid-stream; it escapes the SDK unwrapped."""
 
 
 def message(text=None, stop_reason="end_turn", model="claude-opus-5-5", plan="a plan", source=None,

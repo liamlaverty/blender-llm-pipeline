@@ -87,3 +87,15 @@ def test_frozen_difference_ignores_only_the_budget():
     saved = config_module.validate(_config())
     assert config_module.frozen_difference(saved, config_module.validate(_config(budget_usd=80))) == []
     assert config_module.frozen_difference(saved, config_module.validate(_config(iterations=4))) == ["iterations"]
+
+
+def test_provider_and_max_tokens():
+    config = config_module.validate(_config(provider={"base_url": "http://127.0.0.1:1234"}, max_tokens=6000))
+    assert config["provider"] == {"base_url": "http://127.0.0.1:1234"} and config["max_tokens"] == 6000
+    with pytest.raises(ConfigError, match="provider"):
+        config_module.validate(_config(provider={"url": "x"}))
+    with pytest.raises(ConfigError, match="timeout_s"):
+        config_module.validate(_config(provider={"timeout_s": 0}))
+    assert config_module.validate(_config(provider={"timeout_s": 3600}))["provider"] == {"timeout_s": 3600}
+    with pytest.raises(ConfigError, match="max_tokens"):
+        config_module.validate(_config(max_tokens=0))
