@@ -107,6 +107,8 @@ def main():
             "object_count": None,
             "polygon_count": None,
             "bbox": None,
+            "bounds": None,
+            "clipped": None,
         }
 
         try:

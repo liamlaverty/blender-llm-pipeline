@@ -214,9 +214,27 @@ def test_split_refuses_to_overwrite(tmp_path):
     assert json.loads(path.read_text())["held_out"] == split["held_out"]
 
 
-def test_split_refuses_a_small_set(capsys):
+@pytest.fixture
+def isolated_split(tmp_path, monkeypatch):
+    """Point the split command at a throwaway split.json, so tests never write the real one."""
+    path = tmp_path / "split.json"
+    monkeypatch.setattr(briefs, "SPLIT_PATH", str(path))
+    return path
+
+
+def test_split_refuses_a_small_set(capsys, monkeypatch, isolated_split):
+    monkeypatch.setattr(briefs, "load_all", lambda: _set({"easy": 5}))
     assert split_briefs.main([]) == 1
     assert "before splitting" in capsys.readouterr().out
+    assert not isolated_split.exists()
+
+
+def test_split_command_writes_once(capsys, monkeypatch, isolated_split):
+    monkeypatch.setattr(briefs, "load_all", lambda: _set({tier: 6 for tier in briefs.TIERS}))
+    assert split_briefs.main([]) == 0
+    assert len(json.loads(isolated_split.read_text())["held_out"]) == 8
+    assert split_briefs.main([]) == 1, "an existing split is never replaced without --force"
+    assert "already exists" in capsys.readouterr().out
 
 
 def test_new_briefs_count_as_training():
@@ -225,3 +243,47 @@ def test_new_briefs_count_as_training():
     assert [b.id for b in briefs.training(brief_set, split)] == ["easy_00", "easy_02"]
     assert [b.id for b in briefs.held_out(brief_set, split)] == ["easy_01"]
     assert briefs.split_warnings(brief_set, split) == ["easy_02 is not in split.json, so it counts as training"]
+
+
+# ---------------------------------------------------------------------------
+# The Plot: field.
+# ---------------------------------------------------------------------------
+
+def _with_plot(line):
+    return VALID.replace("Size: about 2 m across, 3 m tall.\n", "Size: about 2 m across, 3 m tall.\n" + line + "\n")
+
+
+@pytest.mark.parametrize("line, plot", [
+    ("Plot: 16 m × 16 m", (16.0, 16.0)),
+    ("Plot: 32 m x 16 m", (32.0, 16.0)),
+    ("Plot: 4.5m × 4m.", (4.5, 4.0)),
+])
+def test_plot_parses(tmp_path, line, plot):
+    assert briefs.parse(_write(tmp_path, "well.md", _with_plot(line))).plot == plot
+
+
+def test_plot_is_optional(tmp_path):
+    assert briefs.parse(_write(tmp_path, "well.md", VALID)).plot is None
+
+
+@pytest.mark.parametrize("line", ["Plot: a medium plot", "Plot: 16 m", "Plot: 0 m × 16 m", "Plot: 16 × 16"])
+def test_malformed_plot_names_its_line(tmp_path, line):
+    problems = _problems(tmp_path, _with_plot(line))
+    assert any(problem.startswith("brief.md:7: Plot: expected `Plot: <X> m × <Y> m`") for problem in problems), problems
+
+
+def test_plot_must_follow_size(tmp_path):
+    text = VALID.replace("Tier: medium\n", "Tier: medium\nPlot: 16 m × 16 m\n")
+    assert any("Plot: out of order" in problem for problem in _problems(tmp_path, text))
+
+
+def test_markdown_includes_the_plot(tmp_path):
+    markdown = briefs.parse(_write(tmp_path, "well.md", _with_plot("Plot: 32 m x 16 m"))).markdown()
+    assert "Size: about 2 m across, 3 m tall.\nPlot: 32 m × 16 m\n\nMust include:" in markdown
+
+
+def test_check_warns_about_plot_limits_in_must_not_include(tmp_path):
+    text = VALID.replace("- ground plane larger than 4 m", "- any part outside the 16 m × 16 m plot")
+    out = io.StringIO()
+    assert briefs.check([_write(tmp_path, "well.md", text)], out=out) == 0
+    assert "warning  well.md: 'any part outside the 16 m × 16 m plot': plot limits belong in a `Plot:` line" in out.getvalue()

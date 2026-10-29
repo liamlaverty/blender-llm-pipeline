@@ -40,16 +40,32 @@ loads it verbatim.
 
    | Key | Default | Range | Meaning |
    | --- | --- | --- | --- |
-   | `ortho_scale` | `9.5` | 1–30 | Width of the frame in metres. A square footprint *W* wide, seen at 45°, needs about *1.5 × W* |
-   | `focus_height` | `1.6` | 0–20 | Height the camera aims at; roughly half the asset's height centres it |
-   | `line_thickness` | `3.0` | 0.5–20 | Outline width in pixels. Parts narrower than about twice this render solid black |
+   | `ortho_scale` | `9.5` | 1–250 | Width of the frame in metres. See rule 8 for the value that fits your asset |
+   | `focus_height` | `1.6` | 0–80 | Height the camera aims at; half the asset's height centres it |
+   | `line_thickness` | `3.0` | 0.5–20 | Outline width in pixels. Parts narrower than about twice this render solid black (rule 8) |
 
 7. **Size limit.** `build()` may create at most **250,000 polygons** in total. Linked duplicates
    count separately. Typical costs: a box is 6, a cylinder 34, a cone 33 (34 if truncated), a
    sphere 512. Outline rendering slows sharply with polygon count, so prefer boxes and few spheres.
 8. **Framing.** A render is accepted when the asset covers between 5% and 90% of the image
-   (`alpha_coverage`). Below that it is too small or out of frame; above, it overflows. Adjust
-   `ortho_scale` and `focus_height` to fix it.
+   (`alpha_coverage`) **and** no part of it touches the edge of any view (`clipped` is false).
+   Below 5% it is too small or out of frame; above 90% it overflows; clipped, it runs off the edge.
+   - For an asset *W* wide (along X), *D* deep (along Y) and *H* tall, standing on `z = 0`:
+
+     `ortho_scale` ≈ the larger of **0.8 × (W + D)** and **1.3 × H + 0.5 × (W + D)**,
+     and `focus_height` ≈ **H / 2**.
+
+     For example, a 10 m cube needs about 23 and 5; a 24 × 24 × 110 m tower about 167 and 55.
+   - **The detail limit.** Every render is 960 pixels wide, so one pixel is `ortho_scale / 960`
+     metres, and a part narrower than about `2 × line_thickness` pixels renders as solid outline:
+
+     | `ortho_scale` | One pixel | Smallest part that keeps its colour (outline 3) |
+     | --- | --- | --- |
+     | 10 | 0.01 m | about 0.06 m |
+     | 50 | 0.05 m | about 0.3 m |
+     | 200 | 0.21 m | about 1.25 m |
+
+     On a large asset, make small details chunkier, or leave them out.
 9. **Rotation is in degrees** everywhere in `assetkit`.
 
 ## `assetkit`

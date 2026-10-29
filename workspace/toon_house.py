@@ -3,8 +3,9 @@
 from assetkit import add_box, duplicate, make_mesh, mesh_from_polygons
 
 CONFIG = {
-    "ortho_scale": 9.5,
-    "focus_height": 1.6,
+    # The framing rule for a 6.7 × 6.7 × 3.9 m asset (docs/asset-rules.md, rule 8).
+    "ortho_scale": 11.8,
+    "focus_height": 1.95,
     "line_thickness": 3.0,
 }
 
@@ -18,6 +19,9 @@ PALETTE = {
     "Path": (0.62, 0.61, 0.58, 1.0),
     "Fence": (0.95, 0.95, 0.90, 1.0),
 }
+
+# The lawn is a slab from the ground (z = 0) up to LAWN_TOP; everything else stands on it.
+LAWN_TOP = 0.1
 
 WALL_HALF = 1.0
 WALL_HEIGHT = 2.0
@@ -35,13 +39,14 @@ PICKET_SPACING = 0.55
 
 def add_roof(material):
     span = WALL_HALF + ROOF_OVERHANG
+    eaves, ridge = LAWN_TOP + WALL_HEIGHT, LAWN_TOP + RIDGE_HEIGHT
     verts = [
-        (-span, -span, WALL_HEIGHT),
-        (span, -span, WALL_HEIGHT),
-        (span, span, WALL_HEIGHT),
-        (-span, span, WALL_HEIGHT),
-        (-span, 0.0, RIDGE_HEIGHT),
-        (span, 0.0, RIDGE_HEIGHT),
+        (-span, -span, eaves),
+        (span, -span, eaves),
+        (span, span, eaves),
+        (-span, span, eaves),
+        (-span, 0.0, ridge),
+        (span, 0.0, ridge),
     ]
     # Wound so every normal points outwards; Freestyle creases depend on it.
     faces = [
@@ -57,20 +62,21 @@ def add_roof(material):
 def build_house(palette):
     add_box(
         "Walls",
-        (0.0, 0.0, WALL_HEIGHT / 2.0),
+        (0.0, 0.0, LAWN_TOP + WALL_HEIGHT / 2.0),
         (WALL_HALF * 2, WALL_HALF * 2, WALL_HEIGHT),
         palette["Walls"],
     )
     add_roof(palette["Roof"])
-    add_box("Door", (0.0, -WALL_HALF, 0.55), (0.6, 0.12, 1.1), palette["Door"])
-    add_box("Chimney", (0.55, 0.0, 3.1), (0.35, 0.35, 1.4), palette["Chimney"])
+    add_box("Door", (0.0, -WALL_HALF, LAWN_TOP + 0.55), (0.6, 0.12, 1.1), palette["Door"])
+    add_box("Chimney", (0.55, 0.0, LAWN_TOP + 3.1), (0.35, 0.35, 1.4), palette["Chimney"])
 
     window = (0.5, 0.12, 0.5)
-    add_box("WindowFrontLeft", (-0.6, -WALL_HALF, 1.35), window, palette["Window"])
-    add_box("WindowFrontRight", (0.6, -WALL_HALF, 1.35), window, palette["Window"])
-    add_box("WindowBack", (0.0, WALL_HALF, 1.35), window, palette["Window"])
-    add_box("WindowEast", (WALL_HALF, 0.0, 1.35), (0.12, 0.5, 0.5), palette["Window"])
-    add_box("WindowWest", (-WALL_HALF, 0.0, 1.35), (0.12, 0.5, 0.5), palette["Window"])
+    sill = LAWN_TOP + 1.35
+    add_box("WindowFrontLeft", (-0.6, -WALL_HALF, sill), window, palette["Window"])
+    add_box("WindowFrontRight", (0.6, -WALL_HALF, sill), window, palette["Window"])
+    add_box("WindowBack", (0.0, WALL_HALF, sill), window, palette["Window"])
+    add_box("WindowEast", (WALL_HALF, 0.0, sill), (0.12, 0.5, 0.5), palette["Window"])
+    add_box("WindowWest", (-WALL_HALF, 0.0, sill), (0.12, 0.5, 0.5), palette["Window"])
 
 
 def make_picket_mesh(material):
@@ -97,7 +103,7 @@ def add_fence(material):
 
     rail_height = 0.06
     rail_depth = 0.04
-    rail_levels = (FENCE_HEIGHT * 0.25, FENCE_HEIGHT * 0.62)
+    rail_levels = (LAWN_TOP + FENCE_HEIGHT * 0.25, LAWN_TOP + FENCE_HEIGHT * 0.62)
 
     # (axis the run travels along, fixed coordinate, picket rotation in degrees)
     sides = (
@@ -115,7 +121,7 @@ def add_fence(material):
             run = -PLOT_HALF + i * (PLOT_HALF * 2.0 / steps)
             if is_gate_side and abs(run) < GATE_HALF:
                 continue
-            location = (run, fixed, 0.0) if axis == "x" else (fixed, run, 0.0)
+            location = (run, fixed, LAWN_TOP) if axis == "x" else (fixed, run, LAWN_TOP)
             duplicate(mesh, location, rotation_z)
 
         segments = (
@@ -138,13 +144,13 @@ def add_fence(material):
 
 def build_garden(palette):
     ground = PLOT_HALF + 0.35
-    add_box("Grass", (0.0, 0.0, -0.05), (ground * 2, ground * 2, 0.1), palette["Grass"])
+    add_box("Grass", (0.0, 0.0, LAWN_TOP / 2.0), (ground * 2, ground * 2, LAWN_TOP), palette["Grass"])
 
     path_start = -WALL_HALF
     path_end = -PLOT_HALF - 0.15
     add_box(
         "Path",
-        (0.0, (path_start + path_end) / 2.0, 0.02),
+        (0.0, (path_start + path_end) / 2.0, LAWN_TOP + 0.02),
         (PATH_HALF_WIDTH * 2, path_start - path_end, 0.04),
         palette["Path"],
     )

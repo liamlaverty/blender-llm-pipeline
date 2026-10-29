@@ -80,9 +80,15 @@ class ScriptedRewriter:
 
 
 def default_accept(result):
-    """Rendered, and the asset neither vanished from the frame nor overflowed it."""
-    coverage = (result.get("metrics") or {}).get("alpha_coverage")
-    return result.get("status") == "ok" and coverage is not None and 0.05 < coverage < 0.9
+    """Rendered, and the asset neither vanished from the frame, overflowed it, nor ran off its edge."""
+    metrics = result.get("metrics") or {}
+    coverage = metrics.get("alpha_coverage")
+    return (
+        result.get("status") == "ok"
+        and coverage is not None
+        and 0.05 < coverage < 0.9
+        and metrics.get("clipped") is not True
+    )
 
 
 def resolve_asset(name_or_path):

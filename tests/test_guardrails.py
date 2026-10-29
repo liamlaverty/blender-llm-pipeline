@@ -140,6 +140,13 @@ def test_out_of_range_config_names_range_and_default():
     assert "unknown key" not in message, "out-of-range and unknown keys need distinct messages"
 
 
+def test_frame_caps_fit_the_largest_briefs():
+    validate(_module(CONFIG={"ortho_scale": 250.0, "focus_height": 80.0}))
+    for key, value, limit in (("ortho_scale", 250.1, "1.0 – 250.0"), ("focus_height", 80.1, "0.0 – 80.0")):
+        with pytest.raises(ContractError, match="outside the allowed range {}".format(limit)):
+            validate(_module(CONFIG={key: value}))
+
+
 @pytest.mark.parametrize("value", [True, False])
 def test_bool_is_not_a_number(value):
     with pytest.raises(ContractError, match="must be a number"):

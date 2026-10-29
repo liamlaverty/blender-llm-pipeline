@@ -23,11 +23,12 @@ _ASSET_MODULE_NAME = "_harness_asset"
 
 # CONFIG_SCHEMA: key -> (default, min, max)
 # Unknown keys and out-of-range values are rejected, never clamped: a silently-ignored or silently
-# adjusted knob is the worst failure mode for an iterating model. Ranges reviewed 28 Oct 2026: they
-# cover both workspace assets (ortho 5–9.5, focus 0–1.6, line 3) with room to explore.
+# adjusted knob is the worst failure mode for an iterating model. Ranges reviewed 29 Oct 2026: the
+# research briefs run from a 3.5 m traffic light to a 140 m stadium and a 110 m skyscraper, which
+# need frames of about 195 m and focus heights of about 55 m, so the caps are 250 and 80.
 CONFIG_SCHEMA = {
-    "ortho_scale":    (9.5,  1.0,  30.0),
-    "focus_height":   (1.6,  0.0,  20.0),
+    "ortho_scale":    (9.5,  1.0, 250.0),
+    "focus_height":   (1.6,  0.0,  80.0),
     "line_thickness": (3.0,  0.5,  20.0),
 }
 

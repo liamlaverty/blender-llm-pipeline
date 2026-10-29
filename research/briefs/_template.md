@@ -32,6 +32,16 @@ SIZE (required): one line, with at least one number and a unit (mm, cm, m).
   Bad:  `Size: medium-sized.` (no number, so the judge can't check proportions)
 -->
 
+Plot: 16 m × 16 m
+<!--
+PLOT (optional): one line straight after `Size:`. The ground area the asset must stay inside,
+centred on the origin: the first size runs east–west (X), the second north–south (Y). It is
+measured from the render, not judged by eye, so don't repeat it under "Must not include".
+  Good: `Plot: 16 m × 16 m`, `Plot: 32 m x 16 m`
+  Bad:  `Plot: a medium plot` (no sizes)
+Delete the line if the asset has no plot.
+-->
+
 Must include:
 - first visible part
 - second visible part
@@ -50,6 +60,7 @@ Must not include:
 <!--
 MUST NOT INCLUDE (optional): 0–4 bullet points. Use it to rule out shortcuts, such as a huge ground
 plane to fill the frame, or text spelled out in geometry. Delete the heading if you have none.
-  Good: `- ground plane larger than 4 m`
+  Good: `- a ground plane, pavement or road`
   Bad:  `- anything ugly`
+  Bad:  `- any part outside the 16 m × 16 m plot` (use `Plot:`, which is measured)
 -->

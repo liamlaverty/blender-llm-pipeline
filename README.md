@@ -34,7 +34,7 @@ writes everything into a new run directory under `runs/`:
 
 ```sh
 python scripts/harness/runner.py --asset workspace/toon_house.py --quality fast
-# ok  4.59s  coverage=0.4034 objects=62 polygons=412 bbox=[6.7, 6.7, 3.9]  runs/toon-house/20261028T150149Z-000
+# ok  5.26s  coverage=0.2657 objects=62 polygons=412 bbox=[6.7, 6.7, 3.9]  runs/toon-house/20261028T150149Z-000
 ```
 
 It takes `--quality`, `--samples`, `--projection` and `--azimuth-offset` (below), plus `--runs-root` to put runs
@@ -144,9 +144,10 @@ unknown. Paths are relative to the run directory.
   "traceback": null,
   "blender_version": "3.6.5",
   "render": { "quality": "fast", "projection": "dimetric", "samples": 16, "azimuth_offset": 45.0 },
-  "config": { "ortho_scale": 9.5, "focus_height": 1.6, "line_thickness": 3.0 },
+  "config": { "ortho_scale": 11.8, "focus_height": 1.95, "line_thickness": 3.0 },
   "outputs": { "sheet": "all-directions.png", "views": ["looking-north/dimetric.png", "..."], "blend": "asset.blend" },
-  "metrics": { "alpha_coverage": 0.4034, "object_count": 62, "polygon_count": 412, "bbox": [6.7, 6.7, 3.9] }
+  "metrics": { "alpha_coverage": 0.2657, "object_count": 62, "polygon_count": 412, "bbox": [6.7, 6.7, 3.9],
+               "bounds": [[-3.35, -3.35, 0.0], [3.35, 3.35, 3.9]], "clipped": false }
 }
 ```
 
@@ -163,7 +164,10 @@ checks for degenerate results:
 - `alpha_coverage` is the fraction of non-transparent pixels in the contact sheet. Near 0 means
   nothing is in frame; near 1 means the asset overflows it.
 - `object_count` is the number of objects `build()` created, and `polygon_count` their total faces.
-- `bbox` is their combined size in metres, or `null` if there are none.
+- `bbox` is their combined size in metres, and `bounds` the same box as `[min_xyz, max_xyz]` in
+  world space, so you can see where the asset stands. Both are `null` if there are no objects.
+- `clipped` is true when any view has a non-transparent pixel on its outermost row or column: the
+  asset runs off the edge of the frame. Coverage alone misses this. `null` when nothing rendered.
 
 Notes on conventions:
 
@@ -180,8 +184,8 @@ starts a fresh Blender process for every iteration:
 
 ```sh
 python scripts/harness/loop.py --asset toon-house --iterations 10
-# [1/10] ok  4.74s  coverage=0.4034 objects=62 polygons=412 bbox=[6.7, 6.7, 3.9]  runs/toon-house/…-000
-# [final] ok  20.6s  coverage=0.4045 objects=62 polygons=412 bbox=[6.7, 6.7, 3.9]  runs/toon-house/…-001
+# [1/10] ok  5.26s  coverage=0.2657 objects=62 polygons=412 bbox=[6.7, 6.7, 3.9]  runs/toon-house/…-000
+# [final] ok  17.1s  coverage=0.2666 objects=62 polygons=412 bbox=[6.7, 6.7, 3.9]  runs/toon-house/…-001
 # toon-house: 1 iteration(s), stopped on accepted (1 ok)
 # accepted: iteration 1  runs/toon-house/…-000
 # final: ok  runs/toon-house/…-001
@@ -191,7 +195,7 @@ python scripts/harness/loop.py --asset toon-house --iterations 10
 Each iteration hands the current `workspace/<asset>.py`, and the previous iteration, to a
 **rewriter**. The rewriter returns new source, which is written back over the workspace file and
 rendered into a new run directory. The loop stops at the first of:
-- the first **accepted** run: status `ok` and `0.05 < alpha_coverage < 0.9`;
+- the first **accepted** run: status `ok`, `0.05 < alpha_coverage < 0.9`, and not `clipped`;
 - **`--max-failures`** runs in a row that didn't render;
 - the end of the **iteration budget**.
 
@@ -273,7 +277,8 @@ scripts/
     run_asset.py      Blender entrypoint: --asset <file> --out <run dir>; always writes result.json
     contract.py       source guard (check_source), load_asset, validate, CONFIG_SCHEMA
     pipeline.py       clear → materials → build() → focus → camera → lights → render → sheet → blend
-    metrics.py        alpha_coverage, scene_extent (object count, bbox)
+    metrics.py        alpha_coverage, edge_contact (clipped), scene_extent (object count, bbox, bounds)
+    framing.py        the framing rule: suggested ortho_scale and focus_height for a W × D × H asset; no bpy
     runs.py           run-dir naming and result.json; no bpy, so shared by host and Blender
     settings.py       quality presets, polygon ceiling and timeouts, with the timings behind them
   common/             render internals behind the harness and assetkit

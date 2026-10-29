@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from conftest import FIXTURES_DIR, SMOKE_SAMPLES, VIEWS, runner, runs
+from harness import loop
 
 UTC = datetime.timezone.utc
 
@@ -143,7 +144,10 @@ def test_metrics_on_success(two_runs):
     assert metrics["polygon_count"] == 12, "two boxes, six faces each"
     # Body spans z 0–1 and Top z 1.0–1.4, both within one unit square.
     assert metrics["bbox"] == pytest.approx([1.0, 1.0, 1.4])
+    assert metrics["bounds"][0] == pytest.approx([-0.5, -0.5, 0.0])
+    assert metrics["bounds"][1] == pytest.approx([0.5, 0.5, 1.4])
     assert 0.0 < metrics["alpha_coverage"] < 1.0
+    assert metrics["clipped"] is False
 
 
 def test_log_captures_blender_output(two_runs):
@@ -159,6 +163,9 @@ def test_workspace_assets_report_ok_and_fill_the_frame(rendered_asset):
     assert result["status"] == "ok"
     assert result["asset"] == asset
     assert result["metrics"]["alpha_coverage"] > 0.05
+    # They are the model's worked examples, so they must follow the rules they teach.
+    assert loop.default_accept(result), "workspace assets must be framed and not clipped"
+    assert result["metrics"]["bounds"][0][2] >= 0.0, "workspace assets must stand on the ground"
 
 
 def test_empty_asset_has_near_zero_coverage(blender_path, tmp_path):
@@ -168,7 +175,34 @@ def test_empty_asset_has_near_zero_coverage(blender_path, tmp_path):
     assert metrics["alpha_coverage"] < 0.01
     assert metrics["object_count"] == 0
     assert metrics["polygon_count"] == 0
-    assert metrics["bbox"] is None
+    assert metrics["bbox"] is None and metrics["bounds"] is None
+    assert metrics["clipped"] is None, "nothing rendered, so neither clipped nor not"
+
+
+OFFSET_ASSET = '''"""A box standing 3 m east and 2 m south of the origin."""
+
+from assetkit import add_box
+
+CONFIG = {"ortho_scale": 12.0, "focus_height": 0.5}
+
+PALETTE = {"Body": (0.6, 0.6, 0.6, 1.0)}
+
+
+def build(palette):
+    add_box("Body", (3.0, -2.0, 0.5), (1.0, 1.0, 1.0), palette["Body"])
+'''
+
+
+def test_bounds_show_where_the_asset_stands(blender_path, tmp_path):
+    asset = tmp_path / "offset_asset.py"
+    asset.write_text(OFFSET_ASSET)
+    out = tmp_path / "run"
+    out.mkdir()
+    runner.launch(asset, out, samples=SMOKE_SAMPLES)
+    metrics = runs.read_result(out)["metrics"]
+    assert metrics["bbox"] == pytest.approx([1.0, 1.0, 1.0])
+    assert metrics["bounds"][0] == pytest.approx([2.5, -2.5, 0.0])
+    assert metrics["bounds"][1] == pytest.approx([3.5, -1.5, 1.0])
 
 
 # ---------------------------------------------------------------------------
@@ -204,6 +238,8 @@ def test_failed_run_records_status_and_traceback(blender_path, tmp_path, fixture
             "object_count": None,
             "polygon_count": None,
             "bbox": None,
+            "bounds": None,
+            "clipped": None,
         }
 
 

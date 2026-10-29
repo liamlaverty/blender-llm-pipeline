@@ -5,7 +5,7 @@ from assetkit import add_box, set_face_materials
 CONFIG = {
     # Tight framing, aimed at the cube's centre.
     "ortho_scale": 5.0,
-    "focus_height": 0.0,
+    "focus_height": 1.0,
     "line_thickness": 3.0,
 }
 
@@ -20,7 +20,7 @@ PALETTE = {
 
 
 def build(palette):
-    cube = add_box("ToonCube", (0.0, 0.0, 0.0), (2.0, 2.0, 2.0), palette["Magenta"])
+    cube = add_box("ToonCube", (0.0, 0.0, 1.0), (2.0, 2.0, 2.0), palette["Magenta"])
     set_face_materials(
         cube,
         {

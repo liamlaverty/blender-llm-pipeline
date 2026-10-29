@@ -140,10 +140,11 @@ def _display_path(path):
 def summary(run_dir, result):
     """One line per run: status, duration, the cheap metrics and where it lives."""
     metrics = result["metrics"] or {}
-    template = "{status}  {duration}s  coverage={coverage} objects={objects} polygons={polygons} " \
+    template = "{status}  {duration}s  coverage={coverage}{clipped} objects={objects} polygons={polygons} " \
         "bbox={bbox}  {run_dir}"
     return template.format(
         status=result["status"],
+        clipped=" CLIPPED" if metrics.get("clipped") else "",
         duration=result["duration_s"],
         coverage=metrics.get("alpha_coverage"),
         objects=metrics.get("object_count"),

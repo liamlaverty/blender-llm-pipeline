@@ -46,7 +46,7 @@ def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
     except BaseException as exc:  # including SystemExit from a stray exit() call
         raise BuildError("build() raised {}: {}".format(type(exc).__name__, exc)) from exc
     built = list(bpy.context.scene.objects)
-    metrics["object_count"], metrics["bbox"] = measure.scene_extent(built)
+    metrics["object_count"], metrics["bbox"], metrics["bounds"] = measure.scene_extent(built)
     metrics["polygon_count"] = measure.polygon_count(built)
     if metrics["polygon_count"] > settings.MAX_POLYGONS:
         raise BuildError(
@@ -80,6 +80,8 @@ def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
     sheet_path = os.path.join(output_dir, runs.SHEET_FILENAME)
     imaging.stitch_grid([rendered[name] for name in VIEW_ORDER], sheet_path, name="AllDirections")
     metrics["alpha_coverage"] = measure.alpha_coverage(sheet_path)
+    # An empty scene can't touch the edge; null keeps "nothing rendered" apart from "not clipped".
+    metrics["clipped"] = measure.edge_contact(rendered.values()) if built else None
 
     # 10. Save blend.
     render.save_blend(output_dir, runs.BLEND_FILENAME)

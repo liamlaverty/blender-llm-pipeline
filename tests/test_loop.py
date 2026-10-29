@@ -153,6 +153,8 @@ def test_default_accept():
     assert not loop.default_accept({"status": "ok", "metrics": {"alpha_coverage": 0.01}})
     assert not loop.default_accept({"status": "ok", "metrics": {"alpha_coverage": 0.95}})
     assert not loop.default_accept({"status": "build_error", "metrics": None})
+    clipped = {"status": "ok", "metrics": {"alpha_coverage": 0.4, "clipped": True}}
+    assert not loop.default_accept(clipped), "an asset running off the edge is not framed"
 
 
 def _fake_run(directory, label):

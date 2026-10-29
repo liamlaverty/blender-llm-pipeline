@@ -33,9 +33,12 @@ MAX_TIER_SHARE = 0.4
 
 _ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-_FIELD = re.compile(r"^(tier|size|must include|must not include)\s*:\s*(.*)$", re.IGNORECASE)
+_FIELD = re.compile(r"^(tier|size|plot|must include|must not include)\s*:\s*(.*)$", re.IGNORECASE)
 _BULLET = re.compile(r"^[-*]\s+(.*)$")
 _SIZE_WITH_UNIT = re.compile(r"\d+(?:\.\d+)?\s*(?:mm|cm|m|metres?|meters?)\b", re.IGNORECASE)
+_PLOT = re.compile(r"^(\d+(?:\.\d+)?)\s*m\s*[×x]\s*(\d+(?:\.\d+)?)\s*m\.?$", re.IGNORECASE)
+# "Must not include" wording that describes a plot limit, which the Plot: line measures instead.
+_PLOT_WORDS = re.compile(r"\bplot\b|\bsquare\b|outside the", re.IGNORECASE)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -48,6 +51,7 @@ class Brief:
     size: str
     must_include: tuple
     must_not_include: tuple
+    plot: tuple = None  # (x, y) in metres, centred on the origin; None when the brief sets no plot
 
     def markdown(self):
         """The brief as the rewriter and judge see it: comments stripped, fields in a fixed order.
@@ -55,7 +59,10 @@ class Brief:
         The tier is left out. It is experiment metadata, and would only invite the model to
         grade its own difficulty.
         """
-        lines = ["# " + self.title, "", self.description, "", "Size: " + self.size, "", "Must include:"]
+        lines = ["# " + self.title, "", self.description, "", "Size: " + self.size]
+        if self.plot:
+            lines.append("Plot: {:g} m × {:g} m".format(*self.plot))
+        lines += ["", "Must include:"]
         lines += ["- " + item for item in self.must_include]
         if self.must_not_include:
             lines += ["", "Must not include:"]
@@ -101,10 +108,10 @@ def parse_text(text, path):
     lines = [(number, line.rstrip()) for number, line in enumerate(text.splitlines(), start=1)]
     content = [(number, line) for number, line in lines if line.strip()]
 
-    title = tier = size = None
+    title = tier = size = plot = None
     description = []  # paragraphs, each a list of lines
     must_include, must_not_include = [], []
-    section = "title"  # title → tier → description → size → must include → must not include
+    section = "title"  # title → tier → description → size → [plot] → must include → must not include
     headings = {}  # section → line number of its heading, for problems about the whole list
     last_line = lines[-1][0] if lines else 1
 
@@ -142,14 +149,23 @@ def parse_text(text, path):
                 description[-1].append(stripped)  # the line above isn't blank: same paragraph
             else:
                 description.append([stripped])
-        elif section == "size":
+        elif section == "size" and key == "plot":
+            match = _PLOT.match(value)
+            if not match or not all(float(n) > 0 for n in match.groups()):
+                problem(number, "Plot", "expected `Plot: <X> m × <Y> m` with two positive sizes, "
+                        "e.g. `Plot: 16 m × 16 m`; got {!r}".format(value))
+            else:
+                plot = (float(match.group(1)), float(match.group(2)))
+            section = "plot"
+        elif section in ("size", "plot"):
             if key == "must include":
                 if value:
                     problem(number, "Must include", "put items on their own `- ` lines below the heading")
                 section = "must include"
                 headings[section] = number
             else:
-                problem(number, "Must include", "expected `Must include:` after `Size:` (Size is one line)")
+                problem(number, "Must include", "expected `Must include:` (or one `Plot:` line) after "
+                        "`Size:`; Size is one line")
                 return _fail(path, problems)
         elif section in ("must include", "must not include"):
             bullet = _BULLET.match(stripped)
@@ -173,7 +189,7 @@ def parse_text(text, path):
         problem(last_line, "Tier", "missing")
     elif section == "description":
         problem(last_line, "Size", "missing")
-    elif section == "size":
+    elif section in ("size", "plot"):
         problem(last_line, "Must include", "missing")
 
     if section in ("must include", "must not include"):
@@ -196,6 +212,7 @@ def parse_text(text, path):
         size=size,
         must_include=tuple(must_include),
         must_not_include=tuple(must_not_include),
+        plot=plot,
     )
 
 
@@ -249,6 +266,16 @@ def balance_warnings(briefs):
     return warnings
 
 
+def plot_warnings(brief):
+    """A plot limit written as a "Must not include" item can't be graded from an image; Plot: is measured."""
+    name = os.path.basename(brief.path)
+    return [
+        "{}: {!r}: plot limits belong in a `Plot:` line, where they are measured".format(name, item)
+        for item in brief.must_not_include
+        if _PLOT_WORDS.search(item)
+    ]
+
+
 def split_warnings(briefs, split):
     ids = {brief.id for brief in briefs}
     listed = set(split["training"]) | set(split["held_out"])
@@ -276,6 +303,8 @@ def check(paths, out=None):
         len(briefs), failures, ", ".join("{} {}".format(tier, counts[tier]) for tier in TIERS)), file=out)
 
     warnings = balance_warnings(briefs)
+    for brief in briefs:
+        warnings += plot_warnings(brief)
     if os.path.exists(SPLIT_PATH):
         warnings += split_warnings(briefs, load_split())
     for warning in warnings:
