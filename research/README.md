@@ -19,6 +19,12 @@ library. **Nothing under `scripts/` imports this package**, so the harness stays
 | `attempts.py` | Which runs count as attempts (not the seed, not a `NO_CHANGE` re-render) |
 | `ledger.py` | The append-only `ledger.jsonl`: every model call, its cost, and loop events |
 | `experiment.py` | Runs the matrix of loops, with a budget cap; resumable |
+| `rewriter.py` | The Claude rewriter: `make(config)` returns `rewrite(source, previous)` for variants A-prime and B |
+| `client.py` | The only module that calls the API: streaming, retries, the ledger and transcripts |
+| `feedback.py` | What variant B is told about a run: result, framing hints, plot check, attempt log |
+| `checks.py` | Programmatic checks, such as `plot_check` |
+| `prompts/` | Versioned prompt templates (`<name>.<version>.md`) |
+| `configs/` | Versioned experiment configs, such as the staged smoke tests |
 | `tests/` | Research tests. No network calls |
 
 Outputs are git-ignored:
@@ -77,12 +83,40 @@ Loops run in the order repetition → brief → variant, so a budget cap leaves 
 the same command again to resume: finished loops are skipped, and interrupted or budget-capped
 ones restart from the seed in a new slot.
 
+## Live runs: staged smoke tests
+
+Live runs need the `anthropic` SDK (`research/requirements.txt`, installed in the
+`paint-by-language-model` conda environment) and `ANTHROPIC_API_KEY` in the environment. The key
+stays on the host: the container never sees it.
+
+Spend in small steps, and look at each result before the next:
+
+| Config | What it checks | Calls | Cap |
+| --- | --- | --- | --- |
+| `research/configs/smoke-1-call.json` | One B iteration on `market_crate`: the request is accepted, the response parses, the pre-check runs, the file renders, the ledger and transcript are written | 1 (2 with a repair) | $1 |
+| `research/configs/smoke-2-feedback.json` | Three B iterations: feedback reaches the model, the cache is read from the second call | 3 | $3 |
+| `research/configs/smoke-3-full-loop.json` | A full 8-iteration loop each for A-prime and B | 16 | $8 |
+
+```sh
+conda activate paint-by-language-model
+export ANTHROPIC_API_KEY=…   # however you normally provide it
+BLENDER=scripts/blender-docker python -m research.experiment run research/configs/smoke-1-call.json --rewriter research.rewriter:make
+python -m research.experiment status research/configs/smoke-1-call.json
+```
+
+Then look at `experiments/smoke-1-call/`: `ledger.jsonl` (cost, stop reason, cache tokens),
+`transcripts/` (the exact prompt and response), and the run under `runs/smoke-1-call/`. Each cap
+is checked before every call and after every iteration, so the most a cap can be overshot by is one
+call (at most about $1.30 at `max_tokens` 64k).
+
 ## Running the tests
 
 ```sh
-pip install -r research/requirements.txt   # only needed from Phase 9b on
+conda activate paint-by-language-model
 python -m pytest -q research/tests
 BLENDER=scripts/blender-docker python -m pytest -q research/tests
 ```
+
+The tests use a fake SDK and make no network calls.
 
 Part 1's `python -m pytest` only collects `tests/`, so it needs none of this.

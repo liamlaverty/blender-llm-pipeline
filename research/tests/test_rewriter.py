@@ -1,0 +1,298 @@
+"""The Claude rewriter: modes, the search policy, failures, the pre-check and the prompt. Fake SDK."""
+
+import hashlib
+import json
+import shutil
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+from harness import loop as harness_loop
+from harness.loop import NO_CHANGE, Iteration, StopLoop
+
+from research import REPO_ROOT, SEED_PATH, config as config_module, experiment, rewriter
+from research.client import ClientError, ModelClient
+from research.ledger import Ledger, failed_iterations
+from research.tests.fakes import APIStatusError, FakeSDK, message
+
+BRIEF = str(Path(REPO_ROOT) / "research" / "briefs" / "water_well.md")
+SEED = Path(SEED_PATH).read_text()
+GOOD = '''"""A well."""
+
+from assetkit import add_box
+
+PALETTE = {"Stone": (0.5, 0.5, 0.5, 1.0)}
+
+
+def build(palette):
+    add_box("Wall", (0.0, 0.0, 0.5), (2.0, 2.0, 1.0), palette["Stone"])
+'''
+GUARD_BREAKER = "import os\n" + GOOD
+PRICES = {"claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.2, "cache_write": 5.0}}
+NO_BLENDER = shutil.which("false")
+
+
+def _config(tmp_path, variant="B", **changes):
+    raw = {"id": "unit", "variants": [variant], "repetitions": 1, "briefs": ["water_well"],
+           "iterations": 8, "budget_usd": 10.0, "prices": PRICES,
+           "models": {"rewriter": {"model": "claude-opus-5-5", "effort": "high"}}}
+    raw.update(changes)
+    config = config_module.validate(raw)
+    return dict(config, loop={
+        "variant": variant, "rep": 1, "slot": "rep-1", "key": "{}/rep-1/water_well".format(variant),
+        "brief_id": "water_well", "brief_path": BRIEF, "seed_path": SEED_PATH,
+        "ledger_path": str(tmp_path / "ledger.jsonl"), "experiment_dir": str(tmp_path),
+    })
+
+
+def _rewriter(tmp_path, script, variant="B", **changes):
+    config = _config(tmp_path, variant, **changes)
+    sdk = FakeSDK(script)
+    client = ModelClient(Ledger(config["loop"]["ledger_path"]), str(tmp_path), PRICES, sdk=sdk,
+                         sleep=lambda seconds: None)
+    return rewriter.make(config, client=client), sdk
+
+
+def _run(tmp_path, index, source, status="ok", coverage=0.4, traceback=None):
+    """A fake finished run directory holding ``source`` and a result."""
+    run_dir = tmp_path / "runs" / "run-{}".format(index)
+    run_dir.mkdir(parents=True)
+    (run_dir / "asset.py").write_text(source)
+    metrics = None if status != "ok" else {
+        "alpha_coverage": coverage, "clipped": False, "object_count": 1, "polygon_count": 6,
+        "bbox": [2.0, 2.0, 1.0], "bounds": [[-1.0, -1.0, 0.0], [1.0, 1.0, 1.0]]}
+    return Iteration(index, str(run_dir), {"status": status, "metrics": metrics, "traceback": traceback})
+
+
+def _turn(request):
+    return request["messages"][0]["content"]
+
+
+# ---------------------------------------------------------------------------
+# The request.
+# ---------------------------------------------------------------------------
+
+def test_request_shape(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD)])
+    assert rewrite(SEED, None) == GOOD
+    (request,) = sdk.requests
+    assert request["model"] == "claude-opus-5-5"
+    assert request["max_tokens"] == 64000
+    assert request["output_config"]["effort"] == "high"
+    assert request["output_config"]["format"]["schema"]["required"] == ["plan", "source"]
+    assert request["betas"] == ["server-side-fallback-2026-07-01"] and request["fallbacks"] == "default"
+    assert request["system"][0]["cache_control"] == {"type": "ephemeral"}
+    assert not {"temperature", "top_p", "top_k"} & set(request)
+
+
+def test_system_prompt_is_identical_across_calls_and_modes(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD), message(source=GOOD)])
+    rewrite(SEED, None)
+    rewrite(GOOD, _run(tmp_path, 1, GOOD))
+    other, other_sdk = _rewriter(tmp_path / "a", [message(source=GOOD)], variant="A-prime")
+    other(SEED, None)
+    systems = [request["system"][0]["text"] for request in sdk.requests + other_sdk.requests]
+    assert len({hashlib.sha256(text.encode()).hexdigest() for text in systems}) == 1
+    system = systems[0]
+    assert "Rules for asset files" in system and "mesh_from_polygons" in system
+    assert "LAWN_TOP" in system and "ToonCube" in system, "both worked examples are included"
+    assert "${" not in system
+
+
+def test_brief_goes_in_the_turn_without_its_tier(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD)])
+    rewrite(SEED, None)
+    turn = _turn(sdk.requests[0])
+    assert "# Water well" in turn and "- a bucket" in turn
+    assert "Tier" not in turn
+    assert SEED.rstrip() in turn, "the first attempt edits the seed"
+
+
+# ---------------------------------------------------------------------------
+# Modes and the search policy.
+# ---------------------------------------------------------------------------
+
+def test_a_prime_never_sees_an_earlier_attempt(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD)] * 3, variant="A-prime")
+    rewrite(SEED, None)
+    rewrite(GOOD, _run(tmp_path, 1, GOOD + "# first attempt\n", traceback=None))
+    rewrite(GOOD, _run(tmp_path, 2, GOOD + "# second attempt\n", status="build_error", traceback="Boom"))
+    for request in sdk.requests:
+        turn = _turn(request)
+        assert SEED.rstrip() in turn
+        assert "# first attempt" not in turn and "# second attempt" not in turn
+        assert "Boom" not in turn and "<result" not in turn and "<attempt_log>" not in turn
+
+
+def test_b_shows_the_last_result_and_the_attempt_log(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD, plan="Built a stone wall."), message(source=GOOD)])
+    rewrite(SEED, None)
+    rewrite(GOOD, _run(tmp_path, 1, GOOD, status="build_error", traceback="Traceback\nAttributeError: no roof"))
+    turn = _turn(sdk.requests[1])
+    assert '<result iteration="1">' in turn and "AttributeError: no roof" in turn
+    assert "1: build_error — AttributeError: no roof | plan: Built a stone wall." in turn
+    assert "The file as it was rendered in iteration 1." in turn
+
+
+def test_b_framing_hint_and_plot_check(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD)] * 2)
+    rewrite(SEED, None)
+    rewrite(GOOD, _run(tmp_path, 1, GOOD, coverage=0.01))
+    turn = _turn(sdk.requests[1])
+    assert "too small in the frame" in turn
+    assert "about ortho_scale 3.3 and focus_height 0.5" in turn, "the framing rule for a 2 × 2 × 1 m asset"
+
+
+def test_revert_on_regression_edits_the_last_accepted_source(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD)] * 3)
+    accepted = GOOD + "# accepted version\n"
+    broken = GOOD + "# broken version\n"
+    rewrite(SEED, None)
+    rewrite(accepted, _run(tmp_path, 1, accepted))
+    rewrite(broken, _run(tmp_path, 2, broken, status="build_error", traceback="KeyError: 'Roof'"))
+    turn = _turn(sdk.requests[2])
+    assert "# accepted version" in turn and "# broken version" not in turn
+    assert "The last good version, from iteration 1." in turn
+    assert '<rejected_attempt iteration="2">' in turn and "KeyError: 'Roof'" in turn
+
+
+def test_always_latest_edits_the_broken_file(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD)] * 3, search_policy="always_latest")
+    accepted = GOOD + "# accepted version\n"
+    broken = GOOD + "# broken version\n"
+    rewrite(SEED, None)
+    rewrite(accepted, _run(tmp_path, 1, accepted))
+    rewrite(broken, _run(tmp_path, 2, broken, status="build_error", traceback="KeyError: 'Roof'"))
+    turn = _turn(sdk.requests[2])
+    assert "# broken version" in turn and "<rejected_attempt" not in turn
+
+
+def test_unimplemented_variants_are_refused(tmp_path):
+    with pytest.raises(ValueError, match="not implemented yet"):
+        _rewriter(tmp_path, [], variant="C")
+
+
+def test_missing_price_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="prices"):
+        _rewriter(tmp_path, [], prices={})
+
+
+# ---------------------------------------------------------------------------
+# Failures.
+# ---------------------------------------------------------------------------
+
+def test_refusal_returns_no_change_and_two_in_a_row_stop_the_loop(tmp_path):
+    rewrite, _ = _rewriter(tmp_path, [message(stop_reason="refusal", text=""), message(source=GOOD),
+                                      message(stop_reason="max_tokens", text="{"),
+                                      message(stop_reason="refusal", text="")])
+    assert rewrite(SEED, None) is NO_CHANGE
+    assert rewrite(SEED, _run(tmp_path, 1, SEED)) == GOOD, "a success resets the count"
+    assert rewrite(GOOD, _run(tmp_path, 2, GOOD)) is NO_CHANGE
+    with pytest.raises(StopLoop) as excinfo:
+        rewrite(GOOD, _run(tmp_path, 3, GOOD))
+    assert excinfo.value.reason == "rewriter_failures"
+    assert failed_iterations(Ledger(tmp_path / "ledger.jsonl").rows(), "B/rep-1/water_well") == {1, 3, 4}
+
+
+def test_unparseable_output_is_a_failure(tmp_path):
+    rewrite, _ = _rewriter(tmp_path, [message(text="not json")])
+    assert rewrite(SEED, None) is NO_CHANGE
+    events = [row["event"] for row in Ledger(tmp_path / "ledger.jsonl").rows()]
+    assert "unparseable_output" in events
+
+
+def test_a_client_error_propagates(tmp_path):
+    rewrite, _ = _rewriter(tmp_path, [APIStatusError(401)])
+    with pytest.raises(ClientError):
+        rewrite(SEED, None)
+
+
+def test_budget_is_checked_before_each_call(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD)], budget_usd=1.0)
+    Ledger(tmp_path / "ledger.jsonl").record(role="rewriter", loop="other", cost_usd=1.0, outcome="ok")
+    with pytest.raises(StopLoop) as excinfo:
+        rewrite(SEED, None)
+    assert excinfo.value.reason == "budget_cap"
+    assert sdk.requests == [], "no call is made once the budget is spent"
+
+
+# ---------------------------------------------------------------------------
+# The pre-check.
+# ---------------------------------------------------------------------------
+
+def _precheck_events(tmp_path):
+    return [row["detail"] for row in Ledger(tmp_path / "ledger.jsonl").rows() if row["event"] == "precheck"]
+
+
+def test_precheck_failure_is_repaired_once_and_recorded(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GUARD_BREAKER), message(source=GOOD)])
+    assert rewrite(SEED, None) == GOOD
+    repair_turn = _turn(sdk.requests[1])
+    assert "Line 1: `import os` is not permitted" in repair_turn
+    roles = [row["role"] for row in Ledger(tmp_path / "ledger.jsonl").rows() if row["role"] != "event"]
+    assert roles == ["rewriter", "repair"]
+    (event,) = _precheck_events(tmp_path)
+    assert event["passed_first"] is False and event["repaired"] is True
+
+
+def test_a_failed_repair_still_returns_source_for_the_container(tmp_path):
+    rewrite, _ = _rewriter(tmp_path, [message(source=GUARD_BREAKER), message(source=GUARD_BREAKER)])
+    assert rewrite(SEED, None) == GUARD_BREAKER
+    (event,) = _precheck_events(tmp_path)
+    assert event["passed_first"] is False and event["repaired"] is False
+
+
+def test_passing_source_needs_no_repair(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD)])
+    rewrite(SEED, None)
+    assert len(sdk.requests) == 1
+    assert _precheck_events(tmp_path) == [{"passed_first": True, "repaired": False, "first_problem": None}]
+
+
+def test_generated_code_never_runs_on_the_host(tmp_path, monkeypatch):
+    marker = tmp_path / "ran"
+    fake_assetkit = types.ModuleType("assetkit")
+    fake_assetkit.touch = lambda: marker.write_text("x")
+    monkeypatch.setitem(sys.modules, "assetkit", fake_assetkit)
+    side_effect = "from assetkit import touch\ntouch()\n" + GOOD.split('"""A well."""', 1)[1]
+    rewrite, _ = _rewriter(tmp_path, [message(source=side_effect)])
+    assert rewrite(SEED, None) == side_effect
+    assert not marker.exists()
+
+
+# ---------------------------------------------------------------------------
+# In the experiment runner.
+# ---------------------------------------------------------------------------
+
+def test_a_529_uses_no_iteration(tmp_path):
+    raw = {"id": "unit", "variants": ["B"], "repetitions": 1, "briefs": ["water_well"], "iterations": 2,
+           "budget_usd": 10.0, "prices": PRICES}
+    sdk = FakeSDK([APIStatusError(529), message(source=GOOD), message(source=GOOD)])
+
+    def factory(loop_config):
+        client = ModelClient(Ledger(loop_config["loop"]["ledger_path"]), loop_config["loop"]["experiment_dir"],
+                             PRICES, sdk=sdk, sleep=lambda seconds: None)
+        return rewriter.make(loop_config, client=client)
+
+    outcomes = experiment.run_experiment(config_module.validate(raw), factory, experiments_root=str(tmp_path / "e"),
+                                         runs_root=str(tmp_path / "r"), blender=NO_BLENDER, log=lambda line: None)
+    assert outcomes == {"B/rep-1/water_well": "budget"}
+    rows = Ledger(tmp_path / "e" / "unit" / "ledger.jsonl").rows()
+    calls = [row for row in rows if row["role"] == "rewriter"]
+    assert [(row["iteration"], row["retries"]) for row in calls] == [(1, 1), (2, 0)]
+    assert len([row for row in rows if row["event"] == "iteration"]) == 2
+
+
+def test_the_api_key_never_reaches_the_container(blender_path, monkeypatch):
+    if Path(blender_path).name != "blender-docker":
+        pytest.skip("only meaningful when Blender runs in the container")
+    import subprocess
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-secret-value")
+    completed = subprocess.run(
+        [blender_path, "--background", "--factory-startup", "--python-expr",
+         "import os; print('KEY-PRESENT', 'ANTHROPIC_API_KEY' in os.environ)"],
+        capture_output=True, text=True, timeout=300)
+    assert "KEY-PRESENT False" in completed.stdout, completed.stdout[-2000:]
