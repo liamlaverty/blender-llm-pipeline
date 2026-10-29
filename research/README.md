@@ -14,7 +14,23 @@ library. **Nothing under `scripts/` imports this package**, so the harness stays
 | `seeds/stub.py` | The seed file every loop starts from: one 1 m box, default `CONFIG` |
 | `briefs.py` | The brief parser and `check` command |
 | `split_briefs.py` | Makes the training and held-out split |
+| `config.py` | Loads and validates `experiments/<id>/config.json` |
+| `layout.py` | Each loop's own asset file and run tree |
+| `attempts.py` | Which runs count as attempts (not the seed, not a `NO_CHANGE` re-render) |
+| `ledger.py` | The append-only `ledger.jsonl`: every model call, its cost, and loop events |
+| `experiment.py` | Runs the matrix of loops, with a budget cap; resumable |
 | `tests/` | Research tests. No network calls |
+
+Outputs are git-ignored:
+
+```
+experiments/<id>/config.json        frozen once the first loop starts (only budget_usd may change)
+experiments/<id>/ledger.jsonl
+experiments/<id>/workspace/<variant>/<slot>/<brief_id>.py
+runs/<id>/<variant>/<slot>/<brief-name>/<UTC>-<nnn>/
+```
+
+`<slot>` is `rep-<n>`, or `rep-<n>-retry-<k>` for a loop restarted after an interruption.
 
 ## Writing briefs
 
@@ -43,6 +59,23 @@ python -m research.split_briefs
 A third of each tier is held out by a seeded random draw. Run it **once**, before any prompt is
 tuned: held-out briefs are never used for tuning, and re-splitting later would leak them. It
 refuses to replace `split.json` without `--force`. Briefs added after the split count as training.
+
+## Running an experiment
+
+```sh
+python -m research.experiment run experiments/<id>/config.json --rewriter module:factory
+python -m research.experiment run research/tests/fixtures/dry.json --dry-run   # no model, no cost
+python -m research.experiment status experiments/<id>/config.json
+```
+
+Config keys: `id`, `variants` (`A-prime`, `B`, `C`, `D`), `repetitions`, `briefs` (a list of ids,
+or `all`, `training`, `held_out`), `iterations`, `budget_usd`, and optionally `search_policy`,
+`seed`, `models`, `prompts`, `prices`, `samples`, `timeout`. Unknown keys are rejected.
+
+Every loop uses all its iterations: it never stops early on an accepted run or on failures.
+Loops run in the order repetition → brief → variant, so a budget cap leaves the matrix even. Run
+the same command again to resume: finished loops are skipped, and interrupted or budget-capped
+ones restart from the seed in a new slot.
 
 ## Running the tests
 

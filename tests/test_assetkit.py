@@ -51,6 +51,17 @@ def test_assetkit_all_exact():
     )
 
 
+def test_asset_rules_document_every_export():
+    """docs/asset-rules.md is the model's whole view of the API, so it must not fall behind."""
+    rules = (REPO_ROOT / "docs" / "asset-rules.md").read_text()
+    undocumented = sorted(
+        name for name in _parse_all(SCRIPTS_DIR / "assetkit" / "__init__.py")
+        if "`{}(".format(name) not in rules
+    )
+    assert not undocumented, "missing from docs/asset-rules.md: {}".format(undocumented)
+    assert "](docs/asset-rules.md)" in (REPO_ROOT / "README.md").read_text()
+
+
 # ---------------------------------------------------------------------------
 # Blender subprocess: exercise each wrapper to catch context / import bugs.
 # ---------------------------------------------------------------------------

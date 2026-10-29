@@ -9,3 +9,6 @@ __pycache__/
 _notes/
 # Per-run render artefacts (scripts/harness/runner.py)
 runs/
+
+# Experiment outputs (research/experiment.py): ledgers, transcripts, per-loop workspaces
+experiments/

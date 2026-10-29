@@ -1,4 +1,5 @@
-"""Asset module contract: the source guard, loading, validation, and CONFIG defaults.
+"""Asset module contract: the source guard, the host-side static check, loading, validation, and
+CONFIG defaults.
 
 Threat model: the source guard catches accidents and drift in generated asset files, such as an
 asset reaching for ``bpy`` or the filesystem. It is not a sandbox, and does not stop a hostile
@@ -9,11 +10,13 @@ container.
 """
 
 import ast
+import collections
 import difflib
 import importlib.util
 import inspect
 import os
 import sys
+import types
 
 # Fixed name keeps repeated in-process loads from colliding in sys.modules.
 _ASSET_MODULE_NAME = "_harness_asset"
@@ -116,6 +119,142 @@ def check_source(source, filename="asset.py"):
 
     if problems:
         raise ContractError("\n".join(message for _, message in sorted(problems)))
+
+
+def check_static(source, filename="asset.py"):
+    """Run the source guard and ``validate``'s checks from the syntax tree alone; return what was skipped.
+
+    For the host, where generated code must never run: the source is parsed, never imported or
+    executed. ``PALETTE`` and ``CONFIG`` are read with ``ast.literal_eval`` and ``build``'s parameters
+    from its ``def``, then handed to the same validators the runtime uses, so the messages are
+    identical. A name whose value can't be known without running the module (a computed
+    ``PALETTE``, a ``build`` that is decorated or assigned) is skipped, never executed, and its name
+    returned so the container can be relied on to check it.
+    """
+    check_source(source, filename)
+    tree = ast.parse(source, filename=filename)
+    bindings = _module_level_bindings(tree)
+    stand_in = types.SimpleNamespace()
+    skipped = []
+
+    build = _single_binding(bindings, "build")
+    if isinstance(build, ast.FunctionDef) and not build.decorator_list:
+        stand_in.build = _signature_stand_in(build.args)
+    elif isinstance(build, ast.Assign) and _literal(build.value) is not _NOT_LITERAL:
+        stand_in.build = _literal(build.value)
+    elif "build" in bindings:
+        skipped.append("build")
+        stand_in.build = lambda palette: None
+
+    for name, required in (("PALETTE", True), ("CONFIG", False)):
+        node = _single_binding(bindings, name)
+        value = _literal(node.value) if isinstance(node, ast.Assign) else _NOT_LITERAL
+        if value is not _NOT_LITERAL:
+            setattr(stand_in, name, value)
+        elif name in bindings:
+            skipped.append(name)
+            if required:
+                setattr(stand_in, name, {})
+
+    validate(stand_in)
+    return skipped
+
+
+_NOT_LITERAL = object()
+
+
+def _literal(node):
+    try:
+        return ast.literal_eval(node)
+    except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+        return _NOT_LITERAL
+
+
+def _module_level_bindings(tree):
+    """Map each name bound or mutated at import time to the statements that do it.
+
+    Function and lambda bodies are not entered: they run later, after validation. Anything else that
+    could change a name's value at import time counts, so a name with more than one entry, or whose
+    one entry isn't a plain assignment, is left to the runtime check.
+    """
+    bindings = collections.defaultdict(list)
+
+    def base_name(node):
+        while isinstance(node, (ast.Subscript, ast.Attribute)):
+            node = node.value
+        return node.id if isinstance(node, ast.Name) else None
+
+    def visit(node, statement):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bindings[node.name].append(node)
+            # Decorators, defaults and class bodies do run at import time.
+            run_now = list(node.decorator_list)
+            if isinstance(node, ast.ClassDef):
+                run_now += node.bases + [keyword.value for keyword in node.keywords] + node.body
+            else:
+                run_now += node.args.defaults + [d for d in node.args.kw_defaults if d is not None]
+            for child in run_now:
+                visit(child, child if isinstance(child, ast.stmt) else statement)
+            return
+        if isinstance(node, ast.Lambda):
+            return
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                bindings[(alias.asname or alias.name).split(".")[0]].append(node)
+        elif isinstance(node, (ast.Name, ast.Subscript, ast.Attribute)) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            name = base_name(node)
+            if name:
+                bindings[name].append(statement)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            # PALETTE.update(...) and friends: a method call may mutate the object it's called on.
+            name = base_name(node.func.value)
+            if name:
+                bindings[name].append(node)
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            for name in node.names:
+                bindings[name].append(node)
+        for child in ast.iter_child_nodes(node):
+            visit(child, statement if not isinstance(child, ast.stmt) else child)
+
+    for statement in tree.body:
+        visit(statement, statement)
+    return bindings
+
+
+def _single_binding(bindings, name):
+    """The one statement binding ``name`` at module level, or None if it's unbound or ambiguous."""
+    statements = bindings.get(name, [])
+    if len(statements) != 1:
+        return None
+    statement = statements[0]
+    if isinstance(statement, ast.Assign):
+        is_plain = len(statement.targets) == 1 and isinstance(statement.targets[0], ast.Name)
+        return statement if is_plain else None
+    return statement if isinstance(statement, ast.FunctionDef) else None
+
+
+def _signature_stand_in(arguments):
+    """A function whose signature ``inspect`` reports as the one written in ``arguments``."""
+    kind = inspect.Parameter
+    positional = [(arg, kind.POSITIONAL_ONLY) for arg in arguments.posonlyargs]
+    positional += [(arg, kind.POSITIONAL_OR_KEYWORD) for arg in arguments.args]
+    first_default = len(positional) - len(arguments.defaults)
+    parameters = [
+        kind(arg.arg, arg_kind, default=None if index >= first_default else kind.empty)
+        for index, (arg, arg_kind) in enumerate(positional)
+    ]
+    if arguments.vararg:
+        parameters.append(kind(arguments.vararg.arg, kind.VAR_POSITIONAL))
+    for arg, default in zip(arguments.kwonlyargs, arguments.kw_defaults):
+        parameters.append(kind(arg.arg, kind.KEYWORD_ONLY, default=kind.empty if default is None else None))
+    if arguments.kwarg:
+        parameters.append(kind(arguments.kwarg.arg, kind.VAR_KEYWORD))
+
+    def stand_in(*args, **kwargs):
+        return None
+
+    stand_in.__signature__ = inspect.Signature(parameters)
+    return stand_in
 
 
 def load_asset(path):

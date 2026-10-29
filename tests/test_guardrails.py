@@ -1,13 +1,16 @@
 """Guardrails against generated asset code: the source guard, CONFIG checks and the polygon ceiling."""
 
+import ast
+import inspect
+import sys
 import types
 from pathlib import Path
 
 import pytest
 
 from conftest import FIXTURES_DIR, SMOKE_SAMPLES, WORKSPACE_DIR, runner, runs
-from harness import settings
-from harness.contract import ContractError, check_source, load_asset, validate
+from harness import contract, settings
+from harness.contract import ContractError, check_source, check_static, load_asset, validate
 
 VALID_FIXTURES = (
     "minimal_asset.py",
@@ -172,3 +175,128 @@ def test_polygon_ceiling_fails_fast_before_rendering(blender_path, tmp_path):
     assert result["metrics"]["polygon_count"] > settings.MAX_POLYGONS
     assert result["metrics"]["alpha_coverage"] is None, "nothing should have been rendered"
     assert not list(Path(tmp_path).glob("looking-*")), "rejected before any view was rendered"
+
+
+# ---------------------------------------------------------------------------
+# The host-side static check: validate's checks without running the source.
+# ---------------------------------------------------------------------------
+
+OK_PALETTE = "PALETTE = {'Body': (0.5, 0.5, 0.5, 1.0)}\n"
+OK_BUILD = "def build(palette):\n    pass\n"
+
+
+def _runtime_message(source):
+    """What validate says about ``source`` once it has run. The sources here are the tests' own."""
+    namespace = {}
+    exec(compile(source, "asset.py", "exec"), namespace)
+    with pytest.raises(ContractError) as excinfo:
+        validate(types.SimpleNamespace(**{k: v for k, v in namespace.items() if not k.startswith("__")}))
+    return str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        OK_PALETTE,
+        OK_PALETTE + "build = 3\n",
+        OK_PALETTE + "def build():\n    pass\n",
+        OK_PALETTE + "def build(palette, extra):\n    pass\n",
+        OK_PALETTE + "def build(*, palette):\n    pass\n",
+        OK_BUILD,
+        "PALETTE = [1, 2]\n" + OK_BUILD,
+        "PALETTE = {'Body': 5}\n" + OK_BUILD,
+        "PALETTE = {'Body': (0.5, 0.5, 0.5)}\n" + OK_BUILD,
+        "PALETTE = {'Body': (0.5, 0.5, 1.5, 1.0)}\n" + OK_BUILD,
+        "PALETTE = {'Body': (0.5, -0.1, 0.5, 1.0)}\n" + OK_BUILD,
+        "PALETTE = {'Body': (0.5, 'x', 0.5, 1.0)}\n" + OK_BUILD,
+        "PALETTE = {'Body': (0.5, True, 0.5, 1.0)}\n" + OK_BUILD,
+        OK_PALETTE + "CONFIG = {'ortho_scael': 5.0}\n" + OK_BUILD,
+        OK_PALETTE + "CONFIG = {'line_thickness': 50.0}\n" + OK_BUILD,
+        OK_PALETTE + "CONFIG = {'ortho_scale': 0.5}\n" + OK_BUILD,
+        OK_PALETTE + "CONFIG = {'focus_height': 'high'}\n" + OK_BUILD,
+        OK_PALETTE + "CONFIG = {'focus_height': False}\n" + OK_BUILD,
+        OK_PALETTE + "CONFIG = {'ortho_scale': 1e999}\n" + OK_BUILD,
+        OK_PALETTE + "CONFIG = [('ortho_scale', 5.0)]\n" + OK_BUILD,
+    ],
+    ids=[
+        "no-build", "build-not-callable", "build-no-args", "build-two-args", "build-keyword-only",
+        "no-palette", "palette-not-dict", "colour-not-iterable", "colour-wrong-length",
+        "colour-above-range", "colour-below-range", "colour-not-number", "colour-bool",
+        "config-unknown-key", "config-above-range", "config-below-range", "config-not-number",
+        "config-bool", "config-infinite", "config-not-dict",
+    ],
+)
+def test_static_check_matches_validate_word_for_word(source):
+    with pytest.raises(ContractError) as excinfo:
+        check_static(source)
+    assert str(excinfo.value) == _runtime_message(source)
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted(WORKSPACE_DIR.glob("*.py")) + [FIXTURES_DIR / "minimal_asset.py", FIXTURES_DIR / "heavy_asset.py"],
+    ids=lambda path: path.name,
+)
+def test_static_check_passes_valid_assets_and_skips_nothing(path):
+    assert check_static(path.read_text(), path.name) == []
+
+
+def test_static_check_runs_the_source_guard_first():
+    with pytest.raises(ContractError, match="Line 1: `import os`"):
+        check_static("import os\nPALETTE = 5\n")
+
+
+def test_static_check_accepts_optional_build_parameters():
+    assert check_static(OK_PALETTE + "def build(palette, scale=1.0, *rest, flag=True, **extra):\n    pass\n") == []
+
+
+@pytest.mark.parametrize(
+    "source, skipped",
+    [
+        ("PALETTE = {name: (0.5, 0.5, 0.5, 1.0) for name in ('A', 'B')}\n" + OK_BUILD, ["PALETTE"]),
+        (OK_PALETTE + "PALETTE['Roof'] = (0.9, 0.1, 0.1, 1.0)\n" + OK_BUILD, ["PALETTE"]),
+        (OK_PALETTE + "PALETTE.update({'Roof': (0.9, 0.1, 0.1, 1.0)})\n" + OK_BUILD, ["PALETTE"]),
+        (OK_PALETTE + "CONFIG = dict(ortho_scale=5.0)\n" + OK_BUILD, ["CONFIG"]),
+        (OK_PALETTE + "def wrap(f):\n    return f\n\n@wrap\n" + OK_BUILD, ["build"]),
+        (OK_PALETTE + OK_BUILD + OK_BUILD, ["build"]),
+        (OK_PALETTE + "build = lambda palette: None\n", ["build"]),
+    ],
+    ids=["computed", "subscript-assigned", "updated", "called", "decorated", "defined-twice", "lambda"],
+)
+def test_static_check_skips_what_it_cannot_know(source, skipped):
+    assert check_static(source) == skipped
+
+
+def test_mutation_inside_build_is_not_a_skip():
+    source = OK_PALETTE + "def build(palette):\n    PALETTE['Extra'] = (1.0, 1.0, 1.0, 1.0)\n"
+    assert check_static(source) == []
+
+
+def test_static_check_never_runs_the_source(tmp_path, monkeypatch):
+    marker = tmp_path / "ran"
+    fake_assetkit = types.ModuleType("assetkit")
+    fake_assetkit.touch = lambda: marker.write_text("x")
+    monkeypatch.setitem(sys.modules, "assetkit", fake_assetkit)
+    source = (
+        "from assetkit import touch\n"
+        "touch()\n"
+        "1 / 0\n"
+        "PALETTE = {'Body': (0.5, 0.5, 0.5, 1.0)}\n"
+        "def build(palette, extra=touch()):\n"
+        "    pass\n"
+    )
+    assert check_static(source) == []
+    assert not marker.exists(), "the source must never be imported or executed"
+
+
+def test_static_check_code_never_executes_or_imports():
+    banned = {"exec", "eval", "compile", "importlib", "load_asset", "exec_module", "__import__",
+              "spec_from_file_location", "import_module"}
+    functions = [contract.check_static, contract._literal, contract._module_level_bindings,
+                 contract._single_binding, contract._signature_stand_in, contract.validate,
+                 contract.check_source]
+    for function in functions:
+        tree = ast.parse(inspect.getsource(function))
+        names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+        names |= {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+        assert not names & banned, "{} references {}".format(function.__name__, names & banned)

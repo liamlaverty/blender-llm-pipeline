@@ -15,6 +15,10 @@ The rewriter is the one seam a language-model integration plugs into: any callab
 holds the renders to look at). Returning ``NO_CHANGE`` keeps the source as it is. This module never
 imports a model client and makes no network calls.
 
+Two more hooks serve experiments: ``observe(iteration)`` is called after each iteration's result is
+read, and either it or the rewriter may raise ``StopLoop(reason)`` to end the loop at once.
+``select_winner(history)`` picks the run to publish; by default, the latest accepted one.
+
 The loop overwrites ``workspace/<asset>.py`` in place, so an interrupted loop leaves the last
 attempt there. Every attempt's exact source is kept in its run directory as ``asset.py``.
 """
@@ -22,6 +26,7 @@ attempt there. Every attempt's exact source is kept in its run directory as ``as
 import argparse
 import collections
 import datetime
+import functools
 import importlib
 import json
 import os
@@ -44,6 +49,17 @@ NO_CHANGE = None
 
 Iteration = collections.namedtuple("Iteration", "index run_dir result")
 Outcome = collections.namedtuple("Outcome", "iterations winner final stop_reason published")
+
+
+class StopLoop(Exception):
+    """Raised by a rewriter or ``observe`` to end the loop now. ``reason`` becomes the stop_reason.
+
+    Nothing is published after a StopLoop: whatever stopped the loop is a reason not to trust it.
+    """
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
 
 
 def noop_rewriter(source, previous):
@@ -79,26 +95,40 @@ def resolve_asset(name_or_path):
     return path
 
 
-def load_rewriter(spec):
-    """``noop``, or ``package.module:callable`` for a rewriter that lives outside the harness."""
+def latest_accepted(history, accept=default_accept):
+    """The default ``select_winner``: the most recent iteration ``accept`` passes, or None."""
+    return next((item for item in reversed(history) if accept(item.result)), None)
+
+
+def load_rewriter(spec, config=None):
+    """``noop``, or ``package.module:callable`` for a rewriter that lives outside the harness.
+
+    With a ``config``, the callable is a factory: it is called with the config and must return the
+    rewriter. That lets a rewriter get its brief and settings without global state.
+    """
     if spec == "noop":
+        if config is not None:
+            raise ValueError("The noop rewriter takes no config")
         return noop_rewriter
     module_name, _, attribute = spec.partition(":")
     if not attribute:
         raise ValueError("Rewriter must be 'noop' or 'module:callable', got {!r}".format(spec))
-    return getattr(importlib.import_module(module_name), attribute)
+    target = getattr(importlib.import_module(module_name), attribute)
+    return target(config) if config is not None else target
 
 
 def run_loop(asset_path, iterations, rewrite=noop_rewriter, accept=default_accept,
              stop_on_accept=True, max_consecutive_failures=MAX_CONSECUTIVE_FAILURES_DEFAULT,
              runs_root=paths.RUNS_DIR, assets_root=paths.ASSETS_DIR, publish_winner=True,
              samples=None, timeout=settings.ITERATION_TIMEOUT, final=True, final_samples=None,
-             final_timeout=settings.FINAL_TIMEOUT, blender=None, log=print):
+             final_timeout=settings.FINAL_TIMEOUT, blender=None, log=print, observe=None,
+             select_winner=None):
     """Run up to ``iterations`` rewrite → render cycles and return an ``Outcome``.
 
     Iterations render at the "fast" preset unless ``samples`` is given. The loop stops early on the
-    first accepted run (unless ``stop_on_accept`` is False) or after ``max_consecutive_failures``
-    runs in a row that did not render. The winner is the latest accepted run.
+    first accepted run (unless ``stop_on_accept`` is False), after ``max_consecutive_failures``
+    runs in a row that did not render (never, if it is None), or when the rewriter or ``observe`` raises ``StopLoop``. The
+    winner is ``select_winner(history)``, by default the latest accepted run.
 
     When publishing, the winner's exact source is first re-rendered once at the "final" preset (or
     ``final_samples``), and that final run is published only if it is accepted too. With ``final``
@@ -107,47 +137,53 @@ def run_loop(asset_path, iterations, rewrite=noop_rewriter, accept=default_accep
     asset_path = os.path.abspath(str(asset_path))
     asset = runs.asset_name(asset_path)
     history = []
-    winner = None
     failures = 0
     stop_reason = "budget"
+    stopped = False
 
-    for index in range(1, iterations + 1):
-        with open(asset_path) as handle:
-            source = handle.read()
-        rewritten = rewrite(source, history[-1] if history else None)
-        if rewritten is not NO_CHANGE and rewritten != source:
-            if not isinstance(rewritten, str):
-                raise TypeError("Rewriter returned {!r}, not source text".format(type(rewritten)))
-            with open(asset_path, "w") as handle:
-                handle.write(rewritten)
+    try:
+        for index in range(1, iterations + 1):
+            with open(asset_path) as handle:
+                source = handle.read()
+            rewritten = rewrite(source, history[-1] if history else None)
+            if rewritten is not NO_CHANGE and rewritten != source:
+                if not isinstance(rewritten, str):
+                    raise TypeError("Rewriter returned {!r}, not source text".format(type(rewritten)))
+                with open(asset_path, "w") as handle:
+                    handle.write(rewritten)
 
-        run_dir = runner.new_run(
-            asset_path,
-            runs_root,
-            samples=samples,
-            quality=None if samples else "fast",
-            iteration=index,
-            blender=blender,
-            timeout=timeout,
-        )
-        result = runs.read_result(run_dir)
-        iteration = Iteration(index, run_dir, result)
-        history.append(iteration)
-        log("[{}/{}] {}".format(index, iterations, runner.summary(run_dir, result)))
+            run_dir = runner.new_run(
+                asset_path,
+                runs_root,
+                samples=samples,
+                quality=None if samples else "fast",
+                iteration=index,
+                blender=blender,
+                timeout=timeout,
+            )
+            result = runs.read_result(run_dir)
+            iteration = Iteration(index, run_dir, result)
+            history.append(iteration)
+            log("[{}/{}] {}".format(index, iterations, runner.summary(run_dir, result)))
+            if observe:
+                observe(iteration)
 
-        if accept(result):
-            winner = iteration
-            if stop_on_accept:
+            if accept(result) and stop_on_accept:
                 stop_reason = "accepted"
                 break
-        failures = 0 if result["status"] == "ok" else failures + 1
-        if failures >= max_consecutive_failures:
-            stop_reason = "failures"
-            break
+            failures = 0 if result["status"] == "ok" else failures + 1
+            if max_consecutive_failures is not None and failures >= max_consecutive_failures:
+                stop_reason = "failures"
+                break
+    except StopLoop as stop:
+        stop_reason = stop.reason
+        stopped = True
+        log("stopped: {}".format(stop.reason))
 
+    winner = (select_winner or functools.partial(latest_accepted, accept=accept))(history)
     final_run = None
     published = None
-    if winner and publish_winner:
+    if winner and publish_winner and not stopped:
         if final:
             final_run = _render_final(winner, asset, runs_root, final_samples, final_timeout, blender)
             log("[final] {}".format(runner.summary(final_run.run_dir, final_run.result)))
@@ -285,6 +321,10 @@ def main():
         help="Use the whole budget instead of stopping at the first accepted run.",
     )
     parser.add_argument("--rewriter", default="noop", help="'noop' or 'package.module:callable'.")
+    parser.add_argument(
+        "--rewriter-config",
+        help="JSON file passed to the rewriter; --rewriter then names a factory taking it.",
+    )
     parser.add_argument("--runs-root", default=paths.RUNS_DIR)
     parser.add_argument("--assets-root", default=paths.ASSETS_DIR)
     parser.add_argument("--no-publish", action="store_true", help="Don't copy the winner to assets/.")
@@ -303,10 +343,15 @@ def main():
     parser.add_argument("--final-timeout", type=float, default=settings.FINAL_TIMEOUT)
     args = parser.parse_args()
 
+    config = None
+    if args.rewriter_config:
+        with open(args.rewriter_config) as handle:
+            config = json.load(handle)
+
     outcome = run_loop(
         resolve_asset(args.asset),
         args.iterations,
-        rewrite=load_rewriter(args.rewriter),
+        rewrite=load_rewriter(args.rewriter, config),
         stop_on_accept=not args.keep_going,
         max_consecutive_failures=args.max_failures,
         runs_root=args.runs_root,
