@@ -1,0 +1,227 @@
+"""Brief format, parser, check command and the training/held-out split."""
+
+import io
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from research import briefs, split_briefs
+
+VALID = """\
+# Water well
+Tier: medium
+
+A stone well with a wooden roof frame.
+
+Size: about 2 m across, 3 m tall.
+
+Must include:
+- a stone wall
+- a bucket
+
+Must not include:
+- ground plane larger than 4 m
+"""
+
+
+def _write(directory, name, text):
+    path = Path(directory) / name
+    path.write_text(text)
+    return path
+
+
+def _problems(tmp_path, text, name="brief.md"):
+    with pytest.raises(briefs.BriefError) as excinfo:
+        briefs.parse(_write(tmp_path, name, text))
+    return excinfo.value.problems
+
+
+# ---------------------------------------------------------------------------
+# Valid briefs.
+# ---------------------------------------------------------------------------
+
+def test_valid_brief_parses_every_field(tmp_path):
+    brief = briefs.parse(_write(tmp_path, "water_well.md", VALID))
+    assert brief.id == "water_well"
+    assert brief.title == "Water well"
+    assert brief.tier == "medium"
+    assert brief.description == "A stone well with a wooden roof frame."
+    assert brief.size == "about 2 m across, 3 m tall."
+    assert brief.must_include == ("a stone wall", "a bucket")
+    assert brief.must_not_include == ("ground plane larger than 4 m",)
+
+
+@pytest.mark.parametrize("path", briefs.brief_paths(), ids=lambda path: Path(path).name)
+def test_shipped_briefs_are_valid(path):
+    briefs.parse(path)
+
+
+def test_template_parses_once_copied(tmp_path):
+    copy = shutil.copy(Path(briefs.BRIEFS_DIR) / "_template.md", tmp_path / "my_asset.md")
+    brief = briefs.parse(copy)
+    assert len(brief.must_include) == 2
+    assert "TITLE" not in brief.description, "comments must be stripped"
+
+
+def test_template_is_not_a_brief():
+    assert all(not Path(path).name.startswith("_") for path in briefs.brief_paths())
+
+
+def test_must_not_include_is_optional(tmp_path):
+    text = VALID.split("\nMust not include:")[0] + "\n"
+    assert briefs.parse(_write(tmp_path, "well.md", text)).must_not_include == ()
+
+
+def test_comments_keep_line_numbers(tmp_path):
+    text = VALID.replace("Tier: medium", "<!--\none\ntwo\n-->\nTier: medium").replace("- a bucket\n", "")
+    problems = _problems(tmp_path, text)
+    assert problems == ["brief.md:12: Must include: has 1 item(s); needs 2–8 atomic, visible criteria"]
+
+
+def test_description_keeps_paragraphs_and_continuations_join(tmp_path):
+    text = VALID.replace(
+        "A stone well with a wooden roof frame.\n",
+        "A stone well\nwith a roof.\n\nFor a village.\n",
+    ).replace("- a bucket\n", "- a bucket hanging\n  from a rope\n")
+    brief = briefs.parse(_write(tmp_path, "well.md", text))
+    assert brief.description == "A stone well with a roof.\n\nFor a village."
+    assert brief.must_include[-1] == "a bucket hanging from a rope"
+
+
+def test_markdown_omits_the_tier(tmp_path):
+    markdown = briefs.parse(_write(tmp_path, "well.md", VALID)).markdown()
+    assert "Tier" not in markdown and "medium" not in markdown
+    assert markdown.startswith("# Water well\n") and "- a bucket\n" in markdown
+
+
+# ---------------------------------------------------------------------------
+# Broken briefs: one per rule, each naming the line and field.
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        (VALID.replace("Tier: medium\n", ""), "brief.md:3: Tier: expected `Tier: easy|medium|hard|stress`"),
+        (VALID.replace("Tier: medium", "Tier: tricky"), "brief.md:2: Tier: 'tricky' is not a tier"),
+        (VALID.replace("about 2 m across, 3 m tall.", "medium-sized."), "brief.md:6: Size: needs at least one number"),
+        (VALID.replace("2 m across, 3 m tall", "2 across"), "brief.md:6: Size: needs at least one number"),
+        (VALID.replace("- a bucket\n", ""), "brief.md:8: Must include: has 1 item(s); needs 2–8"),
+        (
+            VALID.replace("- a bucket\n", "".join("- item {}\n".format(i) for i in range(8))),
+            "Must include: has 9 item(s); needs 2–8",
+        ),
+        (VALID + "".join("- extra {}\n".format(i) for i in range(4)), "Must not include: has 5 item(s); at most 4"),
+        ("Water well\n" + VALID.split("\n", 1)[1], "brief.md:1: title: the first line must be the title"),
+        ("", "brief.md:1: title: the file is empty"),
+        (VALID.replace("\nSize: about 2 m across, 3 m tall.\n", ""), "brief.md:"),
+        (VALID.replace("A stone well with a wooden roof frame.\n", ""), "brief.md:5: description: missing"),
+        (VALID.replace("Must include:", "Must includes:"), "brief.md:8: Must include: expected `Must include:`"),
+        (VALID.replace("- a bucket", "a bucket"), "brief.md:10: Must include: expected a `- item` line"),
+        (VALID.replace("Tier: medium", "Tier: medium\n<!-- never closed"), "comment: `<!--` is never closed"),
+    ],
+    ids=[
+        "missing-tier", "unknown-tier", "size-no-number", "size-no-unit", "one-must-include",
+        "nine-must-include", "five-must-not-include", "no-title", "empty", "missing-size",
+        "missing-description", "misspelt-heading", "not-a-bullet", "unclosed-comment",
+    ],
+)
+def test_broken_brief_names_line_and_field(tmp_path, text, expected):
+    problems = _problems(tmp_path, text)
+    assert any(expected in problem for problem in problems), problems
+
+
+def test_missing_size_is_reported_as_size(tmp_path):
+    problems = _problems(tmp_path, VALID.replace("\nSize: about 2 m across, 3 m tall.\n", ""))
+    assert any(": Size: missing" in problem or "Must include: out of order" in problem for problem in problems)
+
+
+def test_file_name_must_be_snake_case(tmp_path):
+    problems = _problems(tmp_path, VALID, name="Water-Well.md")
+    assert problems == ["Water-Well.md:1: file name: 'Water-Well' must be snake_case (a–z, 0–9, _), "
+                        "e.g. water_well.md; it becomes the loop's asset file name"]
+
+
+def test_every_problem_is_reported(tmp_path):
+    text = VALID.replace("Tier: medium", "Tier: tricky").replace("3 m tall", "tall").replace("2 m across", "wide")
+    assert len(_problems(tmp_path, text)) == 2
+
+
+# ---------------------------------------------------------------------------
+# The check command.
+# ---------------------------------------------------------------------------
+
+def test_check_counts_failures_and_tiers(tmp_path):
+    good = _write(tmp_path, "well.md", VALID)
+    bad = _write(tmp_path, "bad.md", VALID.replace("Tier: medium", "Tier: tricky"))
+    out = io.StringIO()
+    assert briefs.check([good, bad], out=out) == 1
+    report = out.getvalue()
+    assert "error  bad.md:2: Tier:" in report
+    assert "1 brief(s) valid, 1 invalid. By tier: easy 0, medium 1, hard 0, stress 0" in report
+    assert "warning  tier 'easy' has 0 brief(s)" in report
+
+
+def test_balance_warnings():
+    def brief(tier, i):
+        return briefs.Brief("b{}{}".format(tier, i), "", "", tier, "", "", (), ())
+
+    balanced = [brief(tier, i) for tier in briefs.TIERS for i in range(5)]
+    assert briefs.balance_warnings(balanced) == []
+    lopsided = balanced + [brief("easy", i) for i in range(5, 15)]
+    assert briefs.balance_warnings(lopsided) == ["tier 'easy' is 50% of the set; keep each tier under 40%"]
+
+
+def test_main_checks_the_shipped_briefs(capsys):
+    assert briefs.main(["check"]) == 0
+    assert "invalid" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# The split.
+# ---------------------------------------------------------------------------
+
+def _set(counts):
+    return [
+        briefs.Brief("{}_{:02d}".format(tier, i), "", "", tier, "", "", (), ())
+        for tier, count in counts.items()
+        for i in range(count)
+    ]
+
+
+def test_split_is_stratified_and_rounds_up():
+    split = split_briefs.make_split(_set({"easy": 6, "medium": 7, "hard": 5, "stress": 4}))
+    held_out = split["held_out"]
+    assert [sum(i.startswith(tier) for i in held_out) for tier in briefs.TIERS] == [2, 3, 2, 2]
+    assert not set(held_out) & set(split["training"])
+    assert len(held_out) + len(split["training"]) == 22
+
+
+def test_split_is_deterministic_for_a_seed():
+    brief_set = _set({"easy": 6, "medium": 6, "hard": 6, "stress": 6})
+    assert split_briefs.make_split(brief_set, 1) == split_briefs.make_split(list(reversed(brief_set)), 1)
+    assert split_briefs.make_split(brief_set, 1) != split_briefs.make_split(brief_set, 2)
+
+
+def test_split_refuses_to_overwrite(tmp_path):
+    path = tmp_path / "split.json"
+    split = split_briefs.make_split(_set({"easy": 3}))
+    split_briefs.write_split(split, path)
+    with pytest.raises(FileExistsError):
+        split_briefs.write_split(split, path)
+    split_briefs.write_split(split, path, force=True)
+    assert json.loads(path.read_text())["held_out"] == split["held_out"]
+
+
+def test_split_refuses_a_small_set(capsys):
+    assert split_briefs.main([]) == 1
+    assert "before splitting" in capsys.readouterr().out
+
+
+def test_new_briefs_count_as_training():
+    brief_set = _set({"easy": 3})
+    split = {"training": ["easy_00"], "held_out": ["easy_01"]}
+    assert [b.id for b in briefs.training(brief_set, split)] == ["easy_00", "easy_02"]
+    assert [b.id for b in briefs.held_out(brief_set, split)] == ["easy_01"]
+    assert briefs.split_warnings(brief_set, split) == ["easy_02 is not in split.json, so it counts as training"]

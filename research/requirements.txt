@@ -1,0 +1,2 @@
+# Research dependencies, on top of part 1's (pytest, numpy, Pillow). Part 1 never needs these.
+anthropic==2.3.0
