@@ -121,7 +121,13 @@ def test_result_json_on_success(two_runs):
     assert result["traceback"] is None
     assert result["duration_s"] > 0
     assert result["blender_version"].startswith("3.6.5")
-    assert result["render"] == {"projection": "dimetric", "samples": SMOKE_SAMPLES, "azimuth_offset": 45.0}
+    # quality is None because the tests pass an exact sample count rather than a preset.
+    assert result["render"] == {
+        "quality": None,
+        "projection": "dimetric",
+        "samples": SMOKE_SAMPLES,
+        "azimuth_offset": 45.0,
+    }
     assert result["config"] == {"ortho_scale": 6.0, "focus_height": 0.75, "line_thickness": 2.5}
 
     outputs = result["outputs"]
@@ -134,6 +140,7 @@ def test_metrics_on_success(two_runs):
     _, _, first, _, _ = two_runs
     metrics = runs.read_result(first)["metrics"]
     assert metrics["object_count"] == 2
+    assert metrics["polygon_count"] == 12, "two boxes, six faces each"
     # Body spans z 0–1 and Top z 1.0–1.4, both within one unit square.
     assert metrics["bbox"] == pytest.approx([1.0, 1.0, 1.4])
     assert 0.0 < metrics["alpha_coverage"] < 1.0
@@ -160,6 +167,7 @@ def test_empty_asset_has_near_zero_coverage(blender_path, tmp_path):
     metrics = runs.read_result(tmp_path)["metrics"]
     assert metrics["alpha_coverage"] < 0.01
     assert metrics["object_count"] == 0
+    assert metrics["polygon_count"] == 0
     assert metrics["bbox"] is None
 
 
@@ -191,7 +199,12 @@ def test_failed_run_records_status_and_traceback(blender_path, tmp_path, fixture
         assert result["config"] is None and result["metrics"] is None
     else:
         assert result["config"] is not None
-        assert result["metrics"] == {"alpha_coverage": None, "object_count": None, "bbox": None}
+        assert result["metrics"] == {
+            "alpha_coverage": None,
+            "object_count": None,
+            "polygon_count": None,
+            "bbox": None,
+        }
 
 
 def test_run_asset_refuses_a_finished_run_dir(blender_path, tmp_path):

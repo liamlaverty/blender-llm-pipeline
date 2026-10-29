@@ -1,6 +1,6 @@
 """The autoresearch loop: rewrite an asset, render it, read the result, repeat.
 
-    python scripts/harness/loop.py --asset toon-house --iterations 10 [--samples 16] [--timeout 300]
+    python scripts/harness/loop.py --asset toon-house --iterations 10 [--timeout 300]
 
 Runs in the host Python. Each iteration:
 
@@ -33,19 +33,17 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
 from common import paths
-from harness import runner, runs
+from harness import runner, runs, settings
 
 WORKSPACE_DIR = os.path.join(paths.REPO_ROOT, "workspace")
 PUBLISHED_MANIFEST = "published.json"
 
-SAMPLES_DEFAULT = 16
-TIMEOUT_DEFAULT = 300.0
 MAX_CONSECUTIVE_FAILURES_DEFAULT = 3
 
 NO_CHANGE = None
 
 Iteration = collections.namedtuple("Iteration", "index run_dir result")
-Outcome = collections.namedtuple("Outcome", "iterations winner stop_reason published")
+Outcome = collections.namedtuple("Outcome", "iterations winner final stop_reason published")
 
 
 def noop_rewriter(source, previous):
@@ -94,12 +92,17 @@ def load_rewriter(spec):
 def run_loop(asset_path, iterations, rewrite=noop_rewriter, accept=default_accept,
              stop_on_accept=True, max_consecutive_failures=MAX_CONSECUTIVE_FAILURES_DEFAULT,
              runs_root=paths.RUNS_DIR, assets_root=paths.ASSETS_DIR, publish_winner=True,
-             samples=SAMPLES_DEFAULT, timeout=TIMEOUT_DEFAULT, blender=None, log=print):
+             samples=None, timeout=settings.ITERATION_TIMEOUT, final=True, final_samples=None,
+             final_timeout=settings.FINAL_TIMEOUT, blender=None, log=print):
     """Run up to ``iterations`` rewrite → render cycles and return an ``Outcome``.
 
-    Stops early on the first accepted run (unless ``stop_on_accept`` is False) or after
-    ``max_consecutive_failures`` runs in a row that did not render. The winner is the latest
-    accepted run; when there is one, it is published to ``assets_root/<asset>/``.
+    Iterations render at the "fast" preset unless ``samples`` is given. The loop stops early on the
+    first accepted run (unless ``stop_on_accept`` is False) or after ``max_consecutive_failures``
+    runs in a row that did not render. The winner is the latest accepted run.
+
+    When publishing, the winner's exact source is first re-rendered once at the "final" preset (or
+    ``final_samples``), and that final run is published only if it is accepted too. With ``final``
+    False, the winning fast run is published as it is.
     """
     asset_path = os.path.abspath(str(asset_path))
     asset = runs.asset_name(asset_path)
@@ -122,6 +125,7 @@ def run_loop(asset_path, iterations, rewrite=noop_rewriter, accept=default_accep
             asset_path,
             runs_root,
             samples=samples,
+            quality=None if samples else "fast",
             iteration=index,
             blender=blender,
             timeout=timeout,
@@ -141,12 +145,34 @@ def run_loop(asset_path, iterations, rewrite=noop_rewriter, accept=default_accep
             stop_reason = "failures"
             break
 
+    final_run = None
     published = None
     if winner and publish_winner:
-        published = publish(winner.run_dir, assets_root, asset)
+        if final:
+            final_run = _render_final(winner, asset, runs_root, final_samples, final_timeout, blender)
+            log("[final] {}".format(runner.summary(final_run.run_dir, final_run.result)))
+            if accept(final_run.result):
+                published = publish(final_run.run_dir, assets_root, asset)
+        else:
+            published = publish(winner.run_dir, assets_root, asset)
 
-    log(_final_summary(asset, history, winner, stop_reason, published))
-    return Outcome(history, winner, stop_reason, published)
+    log(_final_summary(asset, history, winner, final_run, stop_reason, published))
+    return Outcome(history, winner, final_run, stop_reason, published)
+
+
+def _render_final(winner, asset, runs_root, samples, timeout, blender):
+    """Re-render the winner's exact source once at final quality, into a run of its own."""
+    run_dir = runner.new_run(
+        os.path.join(winner.run_dir, runs.SOURCE_FILENAME),
+        runs_root,
+        name=asset,
+        samples=samples,
+        quality=None if samples else "final",
+        iteration=winner.index,
+        blender=blender,
+        timeout=timeout,
+    )
+    return Iteration(winner.index, run_dir, runs.read_result(run_dir))
 
 
 def publish(run_dir, assets_root, asset):
@@ -201,7 +227,7 @@ def _portable_path(path, start):
     return os.path.relpath(path, start) if all(inside) else path
 
 
-def _final_summary(asset, history, winner, stop_reason, published):
+def _final_summary(asset, history, winner, final_run, stop_reason, published):
     counts = collections.Counter(item.result["status"] for item in history)
     lines = [
         "{}: {} iteration(s), stopped on {} ({})".format(
@@ -217,8 +243,16 @@ def _final_summary(asset, history, winner, stop_reason, published):
         )
     else:
         lines.append("accepted: none")
+    if final_run:
+        lines.append(
+            "final: {}  {}".format(
+                final_run.result["status"], _portable_path(final_run.run_dir, os.getcwd())
+            )
+        )
     if published:
         lines.append("published: {}".format(_portable_path(published, os.getcwd())))
+    elif final_run:
+        lines.append("published: nothing; the final render was not accepted")
     return "\n".join(lines)
 
 
@@ -226,8 +260,19 @@ def main():
     parser = argparse.ArgumentParser(description="Rewrite → render → inspect, repeated.")
     parser.add_argument("--asset", required=True, help="Asset name (toon-house) or file path.")
     parser.add_argument("--iterations", type=int, required=True, help="Iteration budget.")
-    parser.add_argument("--samples", type=int, default=SAMPLES_DEFAULT)
-    parser.add_argument("--timeout", type=float, default=TIMEOUT_DEFAULT, help="Seconds per render.")
+    parser.add_argument(
+        "--samples",
+        type=int,
+        help="Samples per iteration (default: the fast preset, {}).".format(
+            settings.QUALITY_SAMPLES["fast"]
+        ),
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=settings.ITERATION_TIMEOUT,
+        help="Seconds per iteration render.",
+    )
     parser.add_argument(
         "--max-failures",
         type=int,
@@ -243,6 +288,19 @@ def main():
     parser.add_argument("--runs-root", default=paths.RUNS_DIR)
     parser.add_argument("--assets-root", default=paths.ASSETS_DIR)
     parser.add_argument("--no-publish", action="store_true", help="Don't copy the winner to assets/.")
+    parser.add_argument(
+        "--no-final",
+        action="store_true",
+        help="Publish the winning fast render as it is, without a final-quality re-render.",
+    )
+    parser.add_argument(
+        "--final-samples",
+        type=int,
+        help="Samples for the final re-render (default: the final preset, {}).".format(
+            settings.QUALITY_SAMPLES["final"]
+        ),
+    )
+    parser.add_argument("--final-timeout", type=float, default=settings.FINAL_TIMEOUT)
     args = parser.parse_args()
 
     outcome = run_loop(
@@ -256,8 +314,12 @@ def main():
         publish_winner=not args.no_publish,
         samples=args.samples,
         timeout=args.timeout,
+        final=not args.no_final,
+        final_samples=args.final_samples,
+        final_timeout=args.final_timeout,
     )
-    sys.exit(0 if outcome.winner else 1)
+    succeeded = outcome.winner and (args.no_publish or outcome.published)
+    sys.exit(0 if succeeded else 1)
 
 
 if __name__ == "__main__":

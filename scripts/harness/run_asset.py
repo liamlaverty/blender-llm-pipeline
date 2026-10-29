@@ -3,7 +3,7 @@
 Usage (note --gpu-backend opengl required for Blender 3.6.x on macOS):
     blender --background --factory-startup --gpu-backend opengl \\
         --python scripts/harness/run_asset.py -- \\
-        --asset <path/to/asset.py> --out <run_dir> [--samples N] [--projection P]
+        --asset <path/to/asset.py> --out <run_dir> [--quality fast|final] [--samples N]
 
 ``--out`` is a run directory: the asset source is copied in as asset.py and rendered from that copy,
 and result.json is always written, success or not. A directory that already holds a result.json is
@@ -26,12 +26,12 @@ _SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from harness import runs
+from harness import runs, settings
 from harness.contract import load_and_validate
 from harness.pipeline import (
     AZIMUTH_OFFSET_DEFAULT,
     PROJECTION_DEFAULT,
-    SAMPLES_DEFAULT,
+    QUALITY_DEFAULT,
     BuildError,
     run,
 )
@@ -45,7 +45,13 @@ def _parse_args():
     )
     parser.add_argument("--asset", required=True, help="Path to the asset .py file.")
     parser.add_argument("--out", required=True, help="Run directory to write into.")
-    parser.add_argument("--samples", type=int, default=SAMPLES_DEFAULT)
+    parser.add_argument(
+        "--quality",
+        choices=sorted(settings.QUALITY_SAMPLES),
+        default=QUALITY_DEFAULT,
+        help="Sample-count preset: fast for iterating, final for publishing.",
+    )
+    parser.add_argument("--samples", type=int, help="Exact sample count; overrides --quality.")
     parser.add_argument(
         "--projection",
         default=PROJECTION_DEFAULT,
@@ -58,6 +64,7 @@ def _parse_args():
         dest="azimuth_offset",
     )
     parser.add_argument("--iteration", type=int, help="Loop iteration number, for result.json.")
+    parser.add_argument("--name", help="Asset name for result.json; defaults to the file's name.")
     return parser.parse_args(cli.script_argv())
 
 
@@ -72,12 +79,15 @@ def main():
         sys.exit(2)
     os.makedirs(out, exist_ok=True)
 
-    result = runs.new_result(runs.asset_name(args.asset))
+    samples = args.samples if args.samples is not None else settings.QUALITY_SAMPLES[args.quality]
+    result = runs.new_result(args.name or runs.asset_name(args.asset))
     result["iteration"] = args.iteration
     result["blender_version"] = bpy.app.version_string
     result["render"] = {
+        # None when --samples overrode the preset.
+        "quality": args.quality if args.samples is None else None,
         "projection": args.projection,
-        "samples": args.samples,
+        "samples": samples,
         "azimuth_offset": args.azimuth_offset,
     }
     started = time.monotonic()
@@ -92,7 +102,12 @@ def main():
             result["status"] = "contract_error"
             raise
         result["config"] = config
-        result["metrics"] = {"alpha_coverage": None, "object_count": None, "bbox": None}
+        result["metrics"] = {
+            "alpha_coverage": None,
+            "object_count": None,
+            "polygon_count": None,
+            "bbox": None,
+        }
 
         try:
             result["outputs"] = run(
@@ -101,7 +116,7 @@ def main():
                 out,
                 result["metrics"],
                 projection=args.projection,
-                samples=args.samples,
+                samples=samples,
                 azimuth_offset=args.azimuth_offset,
             )
         except BuildError:

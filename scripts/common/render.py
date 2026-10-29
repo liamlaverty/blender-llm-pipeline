@@ -8,11 +8,13 @@ import bpy
 from . import camera as camera_utils
 
 
-def configure_render(samples, resolution=(960, 720)):
+def configure_render(samples, resolution=(960, 720), seed=0):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
+    # Explicit, so renders at different sample counts share a seed by construction.
+    scene.cycles.seed = seed
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"

@@ -33,6 +33,7 @@ def workspace(tmp_path):
 def _loop(workspace, iterations, **kwargs):
     asset, runs_root, assets_root = workspace
     kwargs.setdefault("samples", SMOKE_SAMPLES)
+    kwargs.setdefault("final_samples", SMOKE_SAMPLES)
     kwargs.setdefault("log", lambda line: None)
     return loop.run_loop(asset, iterations, runs_root=runs_root, assets_root=assets_root, **kwargs)
 
@@ -121,7 +122,7 @@ def test_harness_makes_no_network_or_model_imports():
 
 def test_noop_loop_uses_whole_budget_and_renders_consistently(blender_path, workspace):
     asset, runs_root, assets_root = workspace
-    outcome = _loop(workspace, 3, stop_on_accept=False)
+    outcome = _loop(workspace, 3, stop_on_accept=False, final=False)
 
     assert _statuses(outcome) == ["ok", "ok", "ok"]
     assert outcome.stop_reason == "budget"
@@ -137,8 +138,31 @@ def test_noop_loop_uses_whole_budget_and_renders_consistently(blender_path, work
         assert mean_difference(run_dirs[0] / relative, run_dirs[1] / relative) <= MAX_MEAN_DIFFERENCE
 
     assert outcome.winner.index == 3, "the latest accepted run wins"
+    assert outcome.final is None
     assert Path(outcome.published) == assets_root / "probe-asset"
     assert (assets_root / "probe-asset" / runs.SHEET_FILENAME).is_file()
+
+
+def test_winner_is_rerendered_at_final_quality_before_publishing(blender_path, workspace):
+    _, runs_root, assets_root = workspace
+    final_samples = SMOKE_SAMPLES + 4
+    outcome = _loop(workspace, 3, final_samples=final_samples)
+
+    final = outcome.final
+    assert final.run_dir != outcome.winner.run_dir
+    assert Path(final.run_dir).parent == runs_root / "probe-asset", "named after the asset, not asset.py"
+    assert final.result["status"] == "ok"
+    assert final.result["iteration"] == outcome.winner.index
+    assert final.result["render"]["samples"] == final_samples
+    assert outcome.winner.result["render"]["samples"] == SMOKE_SAMPLES
+    assert Path(final.run_dir, runs.SOURCE_FILENAME).read_bytes() == Path(
+        outcome.winner.run_dir, runs.SOURCE_FILENAME
+    ).read_bytes()
+
+    published = assets_root / "probe-asset"
+    manifest = json.loads((published / loop.PUBLISHED_MANIFEST).read_text())
+    assert (published / manifest["run"]).resolve() == Path(final.run_dir).resolve()
+    assert runs.read_result(published)["render"]["samples"] == final_samples
 
 
 def test_loop_stops_at_first_accepted_run(blender_path, workspace):

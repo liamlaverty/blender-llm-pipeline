@@ -1,6 +1,6 @@
 """Host-side launcher: renders an asset in a fresh Blender process, into its own run directory.
 
-    python scripts/harness/runner.py --asset workspace/toon_house.py [--samples 16]
+    python scripts/harness/runner.py --asset workspace/toon_house.py [--quality fast]
 
 Runs in the host Python, never inside Blender. It allocates the run directory, applies the Blender
 flags itself rather than trusting the caller, and captures Blender's combined output as blender.log.
@@ -24,7 +24,7 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
 from common import paths
-from harness import runs
+from harness import runs, settings
 
 RUN_ASSET = os.path.join(_SCRIPTS_DIR, "harness", "run_asset.py")
 DEFAULT_BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
@@ -38,8 +38,8 @@ def blender_executable():
     return os.environ.get("BLENDER") or shutil.which("blender") or DEFAULT_BLENDER
 
 
-def launch(asset_path, run_dir, samples=None, projection=None, azimuth_offset=None,
-           iteration=None, blender=None, timeout=None):
+def launch(asset_path, run_dir, samples=None, quality=None, projection=None, azimuth_offset=None,
+           iteration=None, name=None, blender=None, timeout=None):
     """Render ``asset_path`` into the existing, empty ``run_dir``; return the completed process.
 
     The process's stdout holds stdout and stderr combined, exactly as written to blender.log.
@@ -69,10 +69,12 @@ def launch(asset_path, run_dir, samples=None, projection=None, azimuth_offset=No
         run_dir,
     ]
     for flag, value in (
+        ("--quality", quality),
         ("--samples", samples),
         ("--projection", projection),
         ("--azimuth-offset", azimuth_offset),
         ("--iteration", iteration),
+        ("--name", name),
     ):
         if value is not None:
             command += [flag, str(value)]
@@ -102,7 +104,7 @@ def launch(asset_path, run_dir, samples=None, projection=None, azimuth_offset=No
 
     if not os.path.exists(runs.result_path(run_dir)):
         tail = "\n".join(output.splitlines()[-_LOG_TAIL_LINES:])
-        result = runs.new_result(runs.asset_name(asset_path))
+        result = runs.new_result(name or runs.asset_name(asset_path))
         result["iteration"] = iteration
         result["duration_s"] = duration
         if timed_out:
@@ -118,10 +120,14 @@ def launch(asset_path, run_dir, samples=None, projection=None, azimuth_offset=No
     return subprocess.CompletedProcess(command, process.returncode, output)
 
 
-def new_run(asset_path, runs_root=paths.RUNS_DIR, **launch_kwargs):
-    """Allocate a fresh run directory for the asset, render into it, and return the directory."""
-    run_dir = runs.new_run_dir(runs_root, runs.asset_name(asset_path))
-    launch(asset_path, run_dir, **launch_kwargs)
+def new_run(asset_path, runs_root=paths.RUNS_DIR, name=None, **launch_kwargs):
+    """Allocate a fresh run directory for the asset, render into it, and return the directory.
+
+    ``name`` overrides the asset name taken from the file, e.g. when re-rendering a run's asset.py.
+    """
+    name = name or runs.asset_name(asset_path)
+    run_dir = runs.new_run_dir(runs_root, name)
+    launch(asset_path, run_dir, name=name, **launch_kwargs)
     return run_dir
 
 
@@ -134,11 +140,14 @@ def _display_path(path):
 def summary(run_dir, result):
     """One line per run: status, duration, the cheap metrics and where it lives."""
     metrics = result["metrics"] or {}
-    return "{status}  {duration}s  coverage={coverage} objects={objects} bbox={bbox}  {run_dir}".format(
+    template = "{status}  {duration}s  coverage={coverage} objects={objects} polygons={polygons} " \
+        "bbox={bbox}  {run_dir}"
+    return template.format(
         status=result["status"],
         duration=result["duration_s"],
         coverage=metrics.get("alpha_coverage"),
         objects=metrics.get("object_count"),
+        polygons=metrics.get("polygon_count"),
         bbox=metrics.get("bbox"),
         run_dir=_display_path(run_dir),
     )
@@ -148,7 +157,8 @@ def main():
     parser = argparse.ArgumentParser(description="Render an asset into a fresh run directory.")
     parser.add_argument("--asset", required=True, help="Path to the asset .py file.")
     parser.add_argument("--runs-root", default=paths.RUNS_DIR, help="Where run directories go.")
-    parser.add_argument("--samples", type=int)
+    parser.add_argument("--quality", choices=sorted(settings.QUALITY_SAMPLES))
+    parser.add_argument("--samples", type=int, help="Exact sample count; overrides --quality.")
     parser.add_argument("--projection")
     parser.add_argument("--azimuth-offset", type=float, dest="azimuth_offset")
     args = parser.parse_args()
@@ -157,6 +167,7 @@ def main():
         args.asset,
         args.runs_root,
         samples=args.samples,
+        quality=args.quality,
         projection=args.projection,
         azimuth_offset=args.azimuth_offset,
     )

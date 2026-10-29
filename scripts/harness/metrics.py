@@ -25,6 +25,11 @@ def scene_extent(objects):
     return len(objects), [round(d, 4) for d in dimensions]
 
 
+def polygon_count(objects):
+    """Faces across all mesh objects, counting each linked duplicate separately as Freestyle does."""
+    return sum(len(obj.data.polygons) for obj in objects if obj.type == "MESH")
+
+
 def alpha_coverage(image_path):
     """Fraction of pixels in the image that are not fully transparent."""
     pixels = imaging.load_pixels(image_path)

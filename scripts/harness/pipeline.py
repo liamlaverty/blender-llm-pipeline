@@ -11,21 +11,21 @@ import bpy
 from common import camera as camera_utils
 from common import imaging, materials, render, scene
 from harness import metrics as measure
-from harness import runs
+from harness import runs, settings
 
 PROJECTION_DEFAULT = "dimetric"
 AZIMUTH_OFFSET_DEFAULT = 45.0
-SAMPLES_DEFAULT = 128
+QUALITY_DEFAULT = "final"
 
 VIEW_ORDER = ("north", "east", "south", "west")
 
 
 class BuildError(Exception):
-    """The asset's build() raised; the original exception is chained as the cause."""
+    """The asset's build() raised, or built more than the renderer can handle in reasonable time."""
 
 
 def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
-        samples=SAMPLES_DEFAULT, azimuth_offset=AZIMUTH_OFFSET_DEFAULT):
+        samples=settings.QUALITY_SAMPLES[QUALITY_DEFAULT], azimuth_offset=AZIMUTH_OFFSET_DEFAULT):
     """Render one asset through the full pipeline and return its outputs, relative to output_dir.
 
     ``metrics`` is filled in as each measurement becomes available, so a run that fails part-way
@@ -45,7 +45,15 @@ def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
         module.build(palette)
     except BaseException as exc:  # including SystemExit from a stray exit() call
         raise BuildError("build() raised {}: {}".format(type(exc).__name__, exc)) from exc
-    metrics["object_count"], metrics["bbox"] = measure.scene_extent(bpy.context.scene.objects)
+    built = list(bpy.context.scene.objects)
+    metrics["object_count"], metrics["bbox"] = measure.scene_extent(built)
+    metrics["polygon_count"] = measure.polygon_count(built)
+    if metrics["polygon_count"] > settings.MAX_POLYGONS:
+        raise BuildError(
+            "build() created {:,} polygons; the limit is {:,}. Outline rendering slows sharply "
+            "with edge count, so use fewer or simpler objects (spheres and cylinders are the "
+            "costliest).".format(metrics["polygon_count"], settings.MAX_POLYGONS)
+        )
 
     # 4. Focus empty.
     bpy.ops.object.empty_add(location=(0.0, 0.0, config["focus_height"]))
