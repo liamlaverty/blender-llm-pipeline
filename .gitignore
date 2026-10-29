@@ -2,6 +2,7 @@
 
 
 *.png
+!tests/references/**/*.png
 *.blend*
 
 __pycache__/
