@@ -87,6 +87,21 @@ def test_request_shape(tmp_path):
     assert not {"temperature", "top_p", "top_k"} & set(request)
 
 
+def test_local_prompt_asks_for_a_python_block_not_json(tmp_path):
+    reply = "PLAN: Built a stone well.\n\n```python\n" + GOOD + "```\n"
+    rewrite, sdk = _rewriter(tmp_path, [message(text=reply)], prompts={"rewriter": "local-v1"},
+                             models={"rewriter": {"model": "claude-opus-5-5", "thinking": "disabled"}})
+    assert rewrite(SEED, None) == GOOD
+    (request,) = sdk.requests
+    assert "output_config" not in request, "no JSON schema, and no effort with thinking off"
+    system = request["system"][0]["text"]
+    assert "PLAN:" in system and "JSON matching the schema" not in system
+    assert "Rules for asset files" in system and "${" not in system
+    assert rewrite.plans[1] == "Built a stone well."
+    events = [row for row in Ledger(str(tmp_path / "ledger.jsonl")).rows() if row.get("event") == "lenient_parse"]
+    assert [row["detail"] for row in events] == [{"method": "python_block"}]
+
+
 def test_system_prompt_is_identical_across_calls_and_modes(tmp_path):
     rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD), message(source=GOOD)])
     rewrite(SEED, None)
@@ -346,3 +361,13 @@ def test_thinking_can_be_disabled_for_local_models(tmp_path):
     assert "format" in sdk.requests[0]["output_config"]
     with pytest.raises(ValueError, match="thinking"):
         _rewriter(tmp_path / "x", [], models={"rewriter": {"model": "claude-opus-5-5", "thinking": "on"}})
+
+
+def test_feedback_reports_overall_size_against_the_brief(tmp_path):
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD), message(source=GOOD)])
+    rewrite(SEED, None)
+    rewrite(GOOD, _run(tmp_path, 1, GOOD))
+    turn = _turn(sdk.requests[1])
+    # The fake run measures 2 × 2 × 1 m; the water well brief says about 2 m across, 3 m tall.
+    assert "- overall size against the brief: fail (widest 2 m against about 2 m (1×); " \
+           "height 1 m against about 3 m (0.33×)" in turn

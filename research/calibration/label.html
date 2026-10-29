@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calibration Labels</title>
+<style>
+/* Styled after the paint-by-language-model inspector (src/viewer/src/app/globals.css). */
+*, :after, :before { box-sizing: border-box; }
+body, h1, h2, h3, h4, p { margin-block: 0; }
+button, input, select, textarea { font: inherit; }
+button, h1, h2, h3, h4, input, label { line-height: 1.1; }
+
+:root {
+  --color-background: #fff;
+  --color-text: #0f172a;
+  --color-link: #334155;
+  --color-border: #334155;
+  --color-highlight: #344a22;
+  --color-highlight-text: #fff;
+  --color-element-background: #ffffff;
+  --color-button-background: #f1f5f9;
+  --color-button-text: #0f172a;
+  --color-button-border: #0f172a;
+  --color-button-hover-background: #0f172a;
+  --color-button-hover-text: #f1f5f9;
+  --color-pass: #2dc937;
+  --color-fail: #cc3232;
+  --color-unsure: #e7b416;
+  --color-render-background: #808080;  /* the judge sees renders composited on mid-grey too */
+  --space-xs: clamp(0.4375rem, 0.42rem + 0.1vw, 0.5rem);
+  --space-s: clamp(0.875rem, 0.83rem + 0.2vw, 1rem);
+  --space-m: clamp(1.3125rem, 1.25rem + 0.29vw, 1.5rem);
+  --size-step-000: clamp(0.694375rem, 0.69rem + 0.04vw, 0.72rem);
+  --size-step-00: clamp(0.833125rem, 0.81rem + 0.1vw, 0.9rem);
+  --size-step-0: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  --size-step-1: clamp(1.2rem, 1.13rem + 0.32vw, 1.40625rem);
+  --leading-fine: 1.2;
+  --leading-standard: 1.4;
+  --font-base: ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
+  --font-medium: 500;
+  --font-bold: 700;
+  --radius-s: 0.2rem;
+  --uppercase-kerning: 0.04ch;
+  --transition-base: 250ms ease;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-background: #1e293b;
+    --color-text: #cbd5e1;
+    --color-link: #cbd5e1;
+    --color-border: #475569;
+    --color-highlight: #86b05a;
+    --color-highlight-text: #0f172a;
+    --color-element-background: #0f172a;
+    --color-button-background: #1e293b;
+    --color-button-text: #cbd5e1;
+    --color-button-border: #94a3b8;
+    --color-button-hover-background: #cbd5e1;
+    --color-button-hover-text: #0f172a;
+  }
+}
+
+html, body { height: 100%; }
+body {
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-base);
+  font-size: var(--size-step-0);
+  line-height: var(--leading-standard);
+  margin: 0;
+}
+:is(input, select, textarea) { accent-color: var(--color-highlight); }
+::selection { background: var(--color-highlight); color: var(--color-highlight-text); }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+label { font-weight: var(--font-medium); }
+[hidden] { display: none !important; }
+.cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+
+/* ── Nav header ─────────────────────────────────────────────────────── */
+.nav-header {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-xs);
+  padding: 0.5rem 1rem; border-bottom: 1px solid var(--color-border); background: var(--color-element-background);
+}
+.nav-logo { font-weight: var(--font-bold); }
+.nav-logo span { font-weight: var(--font-medium); opacity: 0.7; }
+.nav-header input[type="text"] {
+  width: 10ch; padding: 0.2em 0.4em; font-family: var(--font-mono); font-size: var(--size-step-00);
+  background: var(--color-element-background); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-s);
+}
+.nav-header label { font-size: var(--size-step-00); }
+
+/* ── Buttons and badges ─────────────────────────────────────────────── */
+.button {
+  align-items: center; display: inline-flex; gap: 0.5ch;
+  background: var(--color-button-background); color: var(--color-button-text);
+  border: 1px solid var(--color-button-border); cursor: pointer;
+  font-size: var(--size-step-00); font-weight: var(--font-bold); letter-spacing: var(--uppercase-kerning);
+  padding: 0.25em 0.5em; text-transform: capitalize;
+  filter: drop-shadow(var(--color-button-border) 1px 1px 0);
+}
+.button:hover { background: var(--color-button-hover-background); color: var(--color-button-hover-text); }
+.button:active { transform: scale(99%); }
+.badge {
+  display: inline-block; font-size: var(--size-step-000); font-weight: var(--font-medium);
+  border: 1px solid var(--color-border); border-radius: var(--radius-s); padding: 2px 8px;
+  text-transform: uppercase; letter-spacing: var(--uppercase-kerning);
+}
+.badge.complete, .info.complete { background: var(--color-highlight); color: var(--color-highlight-text); border-color: var(--color-highlight); }
+
+/* ── Layout: views on the left, brief and criteria on the right ─────── */
+.viewer { display: flex; flex-direction: column; height: calc(100vh - 2.6rem); }
+.content-grid { display: flex; flex: 1; overflow: hidden; }
+.left-panel { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.right-panel {
+  width: 440px; min-width: 440px; border-left: 1px solid var(--color-border);
+  overflow-y: auto; background: var(--color-element-background); padding: var(--space-s);
+  font-size: var(--size-step-00);
+}
+
+.toolbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-s); background: var(--color-element-background);
+  border-bottom: 1px solid var(--color-border);
+}
+.toolbar .sep { width: 1px; height: 24px; background: var(--color-border); }
+.toolbar select {
+  max-width: 22rem; padding: 0.2em 0.4em; font-size: var(--size-step-00);
+  background: var(--color-element-background); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-s);
+}
+.toolbar .info {
+  margin-left: auto; font-size: var(--size-step-000); font-family: var(--font-mono);
+  border: 1px solid var(--color-border); border-radius: var(--radius-s); padding: 2px 8px;
+}
+.toolbar-toggle { display: inline-flex; align-items: center; gap: 0.4ch; font-size: var(--size-step-000); cursor: pointer; white-space: nowrap; }
+
+.views-area { flex: 1; overflow: auto; padding: var(--space-s); background: var(--color-background); }
+.views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-s); }
+.view { margin: 0; border: 1px solid var(--color-border); cursor: zoom-in; }
+.view.zoomed { grid-column: 1 / -1; cursor: zoom-out; }
+.view img, .small img { display: block; width: 100%; height: auto; background: var(--color-render-background); }
+figcaption, .small-caption {
+  font-size: var(--size-step-000); text-transform: uppercase; letter-spacing: var(--uppercase-kerning);
+  padding: 2px var(--space-xs); border-top: 1px solid var(--color-border); background: var(--color-element-background);
+}
+.small { margin: var(--space-s) 0 0; display: inline-block; border: 1px solid var(--color-border); }
+.small img { width: 240px; height: 180px; }
+
+.footer-strip {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-s); border-top: 1px solid var(--color-border);
+  background: var(--color-element-background); font-size: var(--size-step-000);
+}
+.footer-strip .hint { margin-left: auto; opacity: 0.7; }
+.warning { color: var(--color-fail); font-weight: var(--font-bold); }
+
+/* ── Side panel ─────────────────────────────────────────────────────── */
+.right-panel h2 { font-size: var(--size-step-1); color: var(--color-highlight); margin-bottom: var(--space-xs); }
+.right-panel h3 {
+  font-size: var(--size-step-00); margin: var(--space-s) 0 var(--space-xs);
+  text-transform: uppercase; letter-spacing: var(--uppercase-kerning);
+  border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-xs);
+}
+.text-box {
+  background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-s);
+  padding: var(--space-xs); font-size: var(--size-step-000); white-space: pre-wrap; word-break: break-word;
+}
+.criteria-group { font-size: var(--size-step-000); text-transform: uppercase; letter-spacing: var(--uppercase-kerning); opacity: 0.7; margin: var(--space-s) 0 var(--space-xs); }
+.criterion {
+  border: 1px solid var(--color-border); border-left-width: 4px; border-radius: var(--radius-s);
+  padding: var(--space-xs); margin-bottom: var(--space-xs); display: grid; gap: var(--space-xs);
+}
+.criterion.answered { border-left-color: var(--color-highlight); }
+.criterion .question { font-weight: var(--font-medium); }
+.verdict.active { color: #fff; }
+.verdict-pass.active { background: var(--color-pass); border-color: var(--color-pass); color: #0f172a; }
+.verdict-fail.active { background: var(--color-fail); border-color: var(--color-fail); }
+.verdict-unsure.active { background: var(--color-unsure); border-color: var(--color-unsure); color: #0f172a; }
+.note {
+  width: 100%; padding: 0.25em 0.4em; font-size: var(--size-step-000);
+  background: var(--color-background); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-s);
+}
+
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-s); height: 70vh; opacity: 0.7; text-align: center; padding: var(--space-m); }
+
+@media (max-width: 900px) {
+  .viewer { height: auto; }
+  .content-grid { flex-direction: column; overflow: visible; }
+  .right-panel { width: 100%; min-width: 0; border-left: none; border-top: 1px solid var(--color-border); }
+  .views { grid-template-columns: 1fr; }
+  .small img { width: 160px; height: 120px; }
+}
+</style>
+</head>
+<body>
+<nav class="nav-header">
+  <div class="nav-logo">Blender LLM Pipeline <span>· Calibration labels</span></div>
+  <div class="cluster">
+    <label for="labeller">Labeller</label>
+    <input id="labeller" type="text" autocomplete="off" title="Use a second name (e.g. owner-retest) to relabel a sample later">
+    <span class="badge" id="progress"></span>
+  </div>
+</nav>
+
+<div class="empty-state" id="empty" hidden>
+  <p>No calibration set loaded</p>
+  <small id="empty-detail"></small>
+</div>
+
+<div class="viewer" id="app" hidden>
+  <div class="content-grid">
+    <div class="left-panel">
+      <div class="toolbar">
+        <button type="button" class="button" id="prev" title="Previous render (←)">← Prev</button>
+        <button type="button" class="button" id="next" title="Next render (→)">Next →</button>
+        <button type="button" class="button" id="next-unlabelled">Next unlabelled</button>
+        <div class="sep"></div>
+        <select id="render-select" aria-label="Render"></select>
+        <span class="info" id="info"></span>
+      </div>
+      <div class="views-area">
+        <div class="views" id="views"></div>
+        <figure class="small">
+          <img id="small-view" alt="Looking south, at a quarter of the size">
+          <figcaption class="small-caption">Game size (25%)</figcaption>
+        </figure>
+      </div>
+      <div class="footer-strip">
+        <button type="button" class="button" id="export">Export labels.jsonl</button>
+        <button type="button" class="button" id="import">Import</button>
+        <input type="file" id="import-file" accept=".jsonl,.json,.txt" hidden>
+        <span class="warning" id="storage-warning" hidden>This browser can't save progress: export before closing.</span>
+        <span class="hint">← → to move · click a view to enlarge · saved in this browser as you go</span>
+      </div>
+    </div>
+
+    <aside class="right-panel">
+      <p class="badge" id="position"></p>
+      <h2 id="brief-title"></h2>
+      <h3>Brief</h3>
+      <div class="text-box" id="brief-text"></div>
+      <h3>Scale</h3>
+      <p class="text-box" id="scale"></p>
+      <h3>Criteria</h3>
+      <div id="criteria"></div>
+    </aside>
+  </div>
+</div>
+
+<script type="module">
+  import { init } from "./label.js";
+  init();
+</script>
+</body>
+</html>

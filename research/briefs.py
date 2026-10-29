@@ -39,6 +39,9 @@ _SIZE_WITH_UNIT = re.compile(r"\d+(?:\.\d+)?\s*(?:mm|cm|m|metres?|meters?)\b", r
 _PLOT = re.compile(r"^(\d+(?:\.\d+)?)\s*m\s*[×x]\s*(\d+(?:\.\d+)?)\s*m\.?$", re.IGNORECASE)
 # "Must not include" wording that describes a plot limit, which the Plot: line measures instead.
 _PLOT_WORDS = re.compile(r"\bplot\b|\bsquare\b|outside the", re.IGNORECASE)
+# "12 m wide", "8 m tall to the ridge", "36 m to the top of the steeple": a length and what it measures.
+_SIZE_PART = re.compile(r"(\d+(?:\.\d+)?)\s*m\b\s*(across|wide|long|deep|tall|to the)?", re.IGNORECASE)
+_HORIZONTAL_WORDS = ("across", "wide", "long", "deep")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -276,6 +279,34 @@ def plot_warnings(brief):
     ]
 
 
+def stated_size(size):
+    """``(widest, tallest)`` in metres from a ``Size:`` line; either is None if the line doesn't say.
+
+    ``widest`` is the largest of the "across", "wide", "long" and "deep" lengths. ``tallest`` is
+    the largest of the "tall" and "to the top of …" lengths. A length that measures something else,
+    such as "anchored 12 m from the base", is ignored.
+    """
+    widest = tallest = None
+    for number, word in _SIZE_PART.findall(size):
+        word = word.lower()
+        if word in _HORIZONTAL_WORDS:
+            widest = max(widest or 0.0, float(number))
+        elif word in ("tall", "to the"):
+            tallest = max(tallest or 0.0, float(number))
+    return widest, tallest
+
+
+def size_warnings(brief):
+    """The overall size is measured from the Size: line, so it must give a width and a height."""
+    widest, tallest = stated_size(brief.size)
+    missing = [name for name, value in (("a width (across, wide, long or deep)", widest),
+                                        ("a height (tall)", tallest)) if value is None]
+    if not missing:
+        return []
+    return ["{}: Size: doesn't give {}, so that part of the size can't be checked".format(
+        os.path.basename(brief.path), " or ".join(missing))]
+
+
 def split_warnings(briefs, split):
     ids = {brief.id for brief in briefs}
     listed = set(split["training"]) | set(split["held_out"])
@@ -305,6 +336,7 @@ def check(paths, out=None):
     warnings = balance_warnings(briefs)
     for brief in briefs:
         warnings += plot_warnings(brief)
+        warnings += size_warnings(brief)
     if os.path.exists(SPLIT_PATH):
         warnings += split_warnings(briefs, load_split())
     for warning in warnings:

@@ -1,4 +1,6 @@
-"""Programmatic checks: the plot check."""
+"""Programmatic checks: the plot check and the overall-size check."""
+
+import dataclasses
 
 import pytest
 
@@ -54,3 +56,51 @@ def test_unsure_without_a_plot_or_bounds():
         "criterion": "within plot", "verdict": "unsure", "evidence": "the brief sets no plot"}
     no_bounds = checks.plot_check(_brief(), {"metrics": None})
     assert no_bounds["verdict"] == "unsure" and "built nothing" in no_bounds["evidence"]
+
+
+# ---------------------------------------------------------------------------
+# Overall size, against the brief's Size: line
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("size, expected", [
+    ("about 20 m wide, 16 m deep, 8 m tall, with a hose tower 16 m tall.", (20.0, 16.0)),
+    ("about 12 m wide, 28 m long, 14 m tall to the ridge, 36 m to the top of the steeple.", (28.0, 36.0)),
+    ("about 60 m tall to the hub, with blades about 35 m long.", (35.0, 60.0)),
+    ("about 0.5 m across, 3.5 m tall.", (0.5, 3.5)),
+    ("about 30 m tall, with guy wires anchored 12 m from the base.", (None, 30.0)),
+    ("small", (None, None)),
+])
+def test_stated_size(size, expected):
+    assert briefs.stated_size(size) == expected
+
+
+def test_every_brief_states_a_height():
+    for brief in briefs.load_all():
+        assert briefs.stated_size(brief.size)[1] is not None, brief.id
+
+
+def _sized(size):
+    return dataclasses.replace(_brief(), size=size)
+
+
+def _bbox(width, depth, height):
+    return {"metrics": {"bbox": [width, depth, height]}}
+
+
+def test_the_right_size_passes():
+    verdict = checks.size_check(_sized("about 9 m wide, 8 m deep, 8 m tall."), _bbox(6.7, 6.7, 9.5))
+    assert verdict["criterion"] == "overall size" and verdict["verdict"] == "pass"
+    assert "height 9.5 m against about 8 m" in verdict["evidence"]
+
+
+@pytest.mark.parametrize("bbox", [(67, 67, 39), (0.7, 0.7, 3.0), (9, 8, 3.9), (19, 8, 8)])
+def test_more_than_twice_or_half_the_size_fails(bbox):
+    assert checks.size_check(_sized("about 9 m wide, 8 m deep, 8 m tall."), _bbox(*bbox))["verdict"] == "fail"
+
+
+def test_only_stated_dimensions_are_checked():
+    mast = _sized("about 30 m tall, with guy wires anchored 12 m from the base.")
+    verdict = checks.size_check(mast, _bbox(40, 40, 31))
+    assert verdict["verdict"] == "pass" and "widest" not in verdict["evidence"]
+    assert checks.size_check(_sized("small"), _bbox(1, 1, 1))["verdict"] == "unsure"
+    assert checks.size_check(mast, {"metrics": None})["verdict"] == "unsure"

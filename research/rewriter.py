@@ -125,7 +125,7 @@ def _parse(text):
         pass
     for language, body in fences:
         if language in ("python", "py"):
-            plan = _FENCE.sub("", text).strip()
+            plan = re.sub(r"^PLAN:\s*", "", _FENCE.sub("", text).strip())
             return plan[:1000], body, "python_block"
     raise ValueError("no JSON object or python code block in the reply")
 
@@ -151,6 +151,10 @@ class Rewriter:
         if self.thinking not in ("adaptive", "disabled"):
             raise ValueError("models.rewriter.thinking must be 'adaptive' or 'disabled'")
         self.prompt_version = config["prompts"].get("rewriter", "v1")
+        # "local-*" prompts ask for a plan line and a python block instead of JSON: local models
+        # can't reliably put a whole file inside a JSON string. Asking for a JSON schema as well
+        # would contradict the prompt.
+        self.structured = not self.prompt_version.startswith("local")
         if self.model not in config["prices"]:
             raise ValueError("config.prices has no entry for {!r}; the budget cap needs it".format(self.model))
         self.max_tokens = config.get("max_tokens") or MAX_TOKENS
@@ -228,19 +232,24 @@ class Rewriter:
             instruction=instruction)
 
     def _request(self, turn):
-        return {
+        output_config = {}
+        if self.structured:
+            output_config["format"] = {"type": "json_schema", "schema": OUTPUT_SCHEMA}
+        if self.thinking == "adaptive":
+            output_config["effort"] = self.effort
+        request = {
             "model": self.model,
             "max_tokens": self.max_tokens,
             "system": [{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
             "messages": [{"role": "user", "content": turn}],
             "thinking": ({"type": "adaptive", "display": "summarized"} if self.thinking == "adaptive"
                          else {"type": "disabled"}),
-            "output_config": dict(
-                {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
-                **({"effort": self.effort} if self.thinking == "adaptive" else {})),
             "betas": [FALLBACK_BETA],
             "fallbacks": "default",
         }
+        if output_config:
+            request["output_config"] = output_config
+        return request
 
     # -- calling the model ----------------------------------------------------------------
 

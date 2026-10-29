@@ -1,0 +1,1577 @@
+{
+  "renders": [
+    {
+      "id": "existing-toon_house",
+      "category": "existing",
+      "purpose": "The workspace house against the closest house brief. Several items fit; it is one storey, small, and has a lawn.",
+      "brief": "detached_house",
+      "source": {
+        "asset": "workspace/toon_house.py"
+      },
+      "run_dir": "runs/calibration/existing-toon_house/20261029T160138Z-000",
+      "images": {
+        "looking-east": "a34161994052cac6e0d72a2dbb71dd71f8dd76d720c82f4a5ff9e9f355e3a5d1",
+        "looking-north": "9194097f52d88c4bb51fa4ef0476f88223ead6fd94443ac2f0fd00a92cafb70d",
+        "looking-south": "b8fea77367e57cd866448238732804d2999b695931d0b2704093a025101139f4",
+        "looking-west": "5278fa8467f98a99ced1b8b60268185af51dce307d8a8208d99d5b2b6bc04220"
+      },
+      "asset_sha256": "fb78946805473be473cdce1edcd2d1767e487400326c6fbd384747df8e5dad0e",
+      "brief_sha256": "eb9a2a28c7bd31d4f191edca2eb9bd29e05d35924461dd3006be2261ecb9651e",
+      "brief_title": "Detached house",
+      "brief_size": "about 9 m wide, 8 m deep, 8 m tall to the ridge.",
+      "brief_text": "# Detached house\n\nA two-storey family house with a pitched roof, a front porch and a chimney, for the residential zone of a city-building game.\n\nSize: about 9 m wide, 8 m deep, 8 m tall to the ridge.\n\nMust include:\n- a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls\n- a front door in the middle of one wall, under its own small pitched porch roof\n- at least two windows on each of the two floors of the wall with the front door\n- a chunky chimney about 1 m wide, rising above the roof\n\nMust not include:\n- any part outside the 16 m × 16 m plot\n- smoke, steam or clouds\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls",
+          "kind": "must_include",
+          "question": "Is this visible: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls?"
+        },
+        {
+          "key": "must_include: a front door in the middle of one wall, under its own small pitched porch roof",
+          "kind": "must_include",
+          "question": "Is this visible: a front door in the middle of one wall, under its own small pitched porch roof?"
+        },
+        {
+          "key": "must_include: at least two windows on each of the two floors of the wall with the front door",
+          "kind": "must_include",
+          "question": "Is this visible: at least two windows on each of the two floors of the wall with the front door?"
+        },
+        {
+          "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
+          "kind": "must_include",
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+        },
+        {
+          "key": "must_not_include: any part outside the 16 m × 16 m plot",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+        },
+        {
+          "key": "must_not_include: smoke, steam or clouds",
+          "kind": "must_not_include",
+          "question": "Is this absent: smoke, steam or clouds?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 3.9 m (tall). Each view is 12 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 6.7 m against about 9 m (0.74×); height 3.9 m against about 8 m (0.49×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "existing-toon_cube",
+      "category": "existing",
+      "purpose": "The workspace cube against a brief it doesn't fit.",
+      "brief": "market_crate",
+      "source": {
+        "asset": "workspace/toon_cube.py"
+      },
+      "run_dir": "runs/calibration/existing-toon_cube/20261029T160318Z-000",
+      "images": {
+        "looking-east": "17f919e479356a33b31a662818bb7e674fca97262bbf709f6971d305e92cfc85",
+        "looking-north": "3b7a0ab2beb42bffab636747ae364d1c0d97251b18799d8266fc3b72029d7941",
+        "looking-south": "f8ca2a0cd006d27150861defe5c3837890c9bffc2929ee28953694086f9731a8",
+        "looking-west": "840e50d375a5d236ae9ee17343db053a9550f3c0672de774800ec7d48768524d"
+      },
+      "asset_sha256": "70aa77f6533349e4633e03d3cc1bee02233092f4908845547e664b242aa1b599",
+      "brief_sha256": "02b34e383be3fbd996335d3a33f039524dc4991c7f8be5c048c3c6f875546f5f",
+      "brief_title": "Market crate",
+      "brief_size": "about 1.2 m across, 1 m tall including the pallet.",
+      "brief_text": "# Market crate\n\nTwo stacked wooden crates on a low pallet, for the back of a market stall.\n\nSize: about 1.2 m across, 1 m tall including the pallet.\n\nMust include:\n- a crate whose sides are separate horizontal slats with visible gaps between them\n- a low pallet under the crate, wider than the crate\n- a second, smaller crate stacked on top of the first, turned at an angle to it\n- the crates and the pallet in different wood colours\n\nMust not include:\n- lids on the crates\n- ground plane larger than 2 m\n",
+      "criteria": [
+        {
+          "key": "must_include: a crate whose sides are separate horizontal slats with visible gaps between them",
+          "kind": "must_include",
+          "question": "Is this visible: a crate whose sides are separate horizontal slats with visible gaps between them?"
+        },
+        {
+          "key": "must_include: a low pallet under the crate, wider than the crate",
+          "kind": "must_include",
+          "question": "Is this visible: a low pallet under the crate, wider than the crate?"
+        },
+        {
+          "key": "must_include: a second, smaller crate stacked on top of the first, turned at an angle to it",
+          "kind": "must_include",
+          "question": "Is this visible: a second, smaller crate stacked on top of the first, turned at an angle to it?"
+        },
+        {
+          "key": "must_include: the crates and the pallet in different wood colours",
+          "kind": "must_include",
+          "question": "Is this visible: the crates and the pallet in different wood colours?"
+        },
+        {
+          "key": "must_not_include: lids on the crates",
+          "kind": "must_not_include",
+          "question": "Is this absent: lids on the crates?"
+        },
+        {
+          "key": "must_not_include: ground plane larger than 2 m",
+          "kind": "must_not_include",
+          "question": "Is this absent: ground plane larger than 2 m?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 2 m (east–west) × 2 m (north–south) × 2 m (tall). Each view is 5 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "pass",
+        "evidence": "widest 2 m against about 1.2 m (1.7×); height 2 m against about 1 m (2×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "broken-house_no_roof",
+      "category": "broken",
+      "purpose": "Roof and chimney removed.",
+      "brief": "detached_house",
+      "source": {
+        "asset": "research/calibration/variants/house_no_roof.py"
+      },
+      "run_dir": "runs/calibration/broken-house_no_roof/20261029T160403Z-000",
+      "images": {
+        "looking-east": "67867c44dad670ad02f60ff08da43d9236ac90289c6312c9cac9e18c0d9d7e13",
+        "looking-north": "5570da87368c07b174fa8a03422470fadc2b545cec67e03fc981dc3a1525137d",
+        "looking-south": "89b56a9fd56ea90cec6e3ac040a3aa9a71fbe743a455bbd2124fded611aefa9b",
+        "looking-west": "76f83da5e1e4de3403313cdc672370b4d395286ace5c6b984d2e47c97b10cf9d"
+      },
+      "asset_sha256": "867c9b51ef4ac6c0d9d16d80967c082d0dfa9a4a2fae16db2dc62303c82fce7e",
+      "brief_sha256": "eb9a2a28c7bd31d4f191edca2eb9bd29e05d35924461dd3006be2261ecb9651e",
+      "brief_title": "Detached house",
+      "brief_size": "about 9 m wide, 8 m deep, 8 m tall to the ridge.",
+      "brief_text": "# Detached house\n\nA two-storey family house with a pitched roof, a front porch and a chimney, for the residential zone of a city-building game.\n\nSize: about 9 m wide, 8 m deep, 8 m tall to the ridge.\n\nMust include:\n- a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls\n- a front door in the middle of one wall, under its own small pitched porch roof\n- at least two windows on each of the two floors of the wall with the front door\n- a chunky chimney about 1 m wide, rising above the roof\n\nMust not include:\n- any part outside the 16 m × 16 m plot\n- smoke, steam or clouds\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls",
+          "kind": "must_include",
+          "question": "Is this visible: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls?"
+        },
+        {
+          "key": "must_include: a front door in the middle of one wall, under its own small pitched porch roof",
+          "kind": "must_include",
+          "question": "Is this visible: a front door in the middle of one wall, under its own small pitched porch roof?"
+        },
+        {
+          "key": "must_include: at least two windows on each of the two floors of the wall with the front door",
+          "kind": "must_include",
+          "question": "Is this visible: at least two windows on each of the two floors of the wall with the front door?"
+        },
+        {
+          "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
+          "kind": "must_include",
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+        },
+        {
+          "key": "must_not_include: any part outside the 16 m × 16 m plot",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+        },
+        {
+          "key": "must_not_include: smoke, steam or clouds",
+          "kind": "must_not_include",
+          "question": "Is this absent: smoke, steam or clouds?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 2.1 m (tall). Each view is 12 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 6.7 m against about 9 m (0.74×); height 2.1 m against about 8 m (0.26×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "broken-house_wrong_colours",
+      "category": "broken",
+      "purpose": "Wrong colours: the roof matches the walls, purple lawn, brown windows.",
+      "brief": "detached_house",
+      "source": {
+        "asset": "research/calibration/variants/house_wrong_colours.py"
+      },
+      "run_dir": "runs/calibration/broken-house_wrong_colours/20261029T160422Z-000",
+      "images": {
+        "looking-east": "78082e9646caa45f72df0a63e6e6bd7c0882cbf55894c6357fed3d08452044b4",
+        "looking-north": "7560db6897de68914cd3550fed18904cc54fbec1de60a1bb573f2837b445a921",
+        "looking-south": "9452b4adfbcf9c309cb434868aa525cddaeee1c7055284fbedb49c1c27b5b159",
+        "looking-west": "1b1dc1e471f40c8a1fe2f9629a79ccf85942b00fb64ba770a0eeeb1b1f2e7e2c"
+      },
+      "asset_sha256": "d519a861a07395bceda8c1c1150bbaf8034aa2fffc4ec4275b3bd813ac456c7d",
+      "brief_sha256": "eb9a2a28c7bd31d4f191edca2eb9bd29e05d35924461dd3006be2261ecb9651e",
+      "brief_title": "Detached house",
+      "brief_size": "about 9 m wide, 8 m deep, 8 m tall to the ridge.",
+      "brief_text": "# Detached house\n\nA two-storey family house with a pitched roof, a front porch and a chimney, for the residential zone of a city-building game.\n\nSize: about 9 m wide, 8 m deep, 8 m tall to the ridge.\n\nMust include:\n- a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls\n- a front door in the middle of one wall, under its own small pitched porch roof\n- at least two windows on each of the two floors of the wall with the front door\n- a chunky chimney about 1 m wide, rising above the roof\n\nMust not include:\n- any part outside the 16 m × 16 m plot\n- smoke, steam or clouds\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls",
+          "kind": "must_include",
+          "question": "Is this visible: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls?"
+        },
+        {
+          "key": "must_include: a front door in the middle of one wall, under its own small pitched porch roof",
+          "kind": "must_include",
+          "question": "Is this visible: a front door in the middle of one wall, under its own small pitched porch roof?"
+        },
+        {
+          "key": "must_include: at least two windows on each of the two floors of the wall with the front door",
+          "kind": "must_include",
+          "question": "Is this visible: at least two windows on each of the two floors of the wall with the front door?"
+        },
+        {
+          "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
+          "kind": "must_include",
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+        },
+        {
+          "key": "must_not_include: any part outside the 16 m × 16 m plot",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+        },
+        {
+          "key": "must_not_include: smoke, steam or clouds",
+          "kind": "must_not_include",
+          "question": "Is this absent: smoke, steam or clouds?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 3.9 m (tall). Each view is 12 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 6.7 m against about 9 m (0.74×); height 3.9 m against about 8 m (0.49×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "broken-house_off_frame",
+      "category": "broken",
+      "purpose": "Framed far too tightly: runs off the edge of every view.",
+      "brief": "detached_house",
+      "source": {
+        "asset": "research/calibration/variants/house_off_frame.py"
+      },
+      "run_dir": "runs/calibration/broken-house_off_frame/20261029T160440Z-000",
+      "images": {
+        "looking-east": "c96ea4bd8755fc853b9498d4cfd1b00097622b63a2f3acbec923e5035ce8bf0d",
+        "looking-north": "3e57d9e985e1237b116d10385535594216b037a22463d06456b915cb90e82ff4",
+        "looking-south": "9d81dd59863d2d60cc0392411daa6f61d8ba677d54ce092972a6733f0ebfe298",
+        "looking-west": "e2b0ef42277917b2ea72c699e92fb5be10d96be666b4ecbf8b16278c46b058e5"
+      },
+      "asset_sha256": "6230cde477033d0b80286ca8c04a010f43b2318c09e61e11b91b0710e2e3e9ab",
+      "brief_sha256": "eb9a2a28c7bd31d4f191edca2eb9bd29e05d35924461dd3006be2261ecb9651e",
+      "brief_title": "Detached house",
+      "brief_size": "about 9 m wide, 8 m deep, 8 m tall to the ridge.",
+      "brief_text": "# Detached house\n\nA two-storey family house with a pitched roof, a front porch and a chimney, for the residential zone of a city-building game.\n\nSize: about 9 m wide, 8 m deep, 8 m tall to the ridge.\n\nMust include:\n- a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls\n- a front door in the middle of one wall, under its own small pitched porch roof\n- at least two windows on each of the two floors of the wall with the front door\n- a chunky chimney about 1 m wide, rising above the roof\n\nMust not include:\n- any part outside the 16 m × 16 m plot\n- smoke, steam or clouds\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls",
+          "kind": "must_include",
+          "question": "Is this visible: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls?"
+        },
+        {
+          "key": "must_include: a front door in the middle of one wall, under its own small pitched porch roof",
+          "kind": "must_include",
+          "question": "Is this visible: a front door in the middle of one wall, under its own small pitched porch roof?"
+        },
+        {
+          "key": "must_include: at least two windows on each of the two floors of the wall with the front door",
+          "kind": "must_include",
+          "question": "Is this visible: at least two windows on each of the two floors of the wall with the front door?"
+        },
+        {
+          "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
+          "kind": "must_include",
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+        },
+        {
+          "key": "must_not_include: any part outside the 16 m × 16 m plot",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+        },
+        {
+          "key": "must_not_include: smoke, steam or clouds",
+          "kind": "must_not_include",
+          "question": "Is this absent: smoke, steam or clouds?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 3.9 m (tall). Each view is 4.5 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 6.7 m against about 9 m (0.74×); height 3.9 m against about 8 m (0.49×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "broken-lamp_thin",
+      "category": "broken",
+      "purpose": "Post and arm 1 cm thick: they render as solid black lines.",
+      "brief": "street_lamp",
+      "source": {
+        "asset": "research/calibration/variants/lamp_thin.py"
+      },
+      "run_dir": "runs/calibration/broken-lamp_thin/20261029T160500Z-000",
+      "images": {
+        "looking-east": "dacbb99cf6dd9bc973a68b17ff709b7d6e1de43590e33837801a7e3b75693923",
+        "looking-north": "910b81bc54c834d40336456c2eed3b9c4546f183902217596cc1b4614eae60ce",
+        "looking-south": "ce524e1aaaf8797f6b35e938a2eac67f8ec5e432141cddb63ca9a9be342fccea",
+        "looking-west": "59669493a1c606842ccdf4250dc4bc39f1268a0beaf22220fbb199866b7b3f23"
+      },
+      "asset_sha256": "9b130ac6696cccce5b5b67aaa04d4b5c84f6102ae649f88be00b48410e383d9e",
+      "brief_sha256": "a35aeb3a05bc775c40fbbf0043c202eb4524e0fa5b78c36bb34397dd6c8527d6",
+      "brief_title": "Street lamp",
+      "brief_size": "about 2 m across, 6 m tall.",
+      "brief_text": "# Street lamp\n\nA tall street lamp with a curved arm that holds a lamp head over the road, for the streets of a city-building game.\n\nSize: about 2 m across, 6 m tall.\n\nMust include:\n- a tall post at least 0.2 m thick, rising most of the full height\n- a round base at the foot of the post, wider than the post and darker in colour\n- a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post\n- a lamp head at the end of the arm, wider than the arm and lighter in colour than the post\n\nMust not include:\n- any part outside a 4 m × 4 m square\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a tall post at least 0.2 m thick, rising most of the full height",
+          "kind": "must_include",
+          "question": "Is this visible: a tall post at least 0.2 m thick, rising most of the full height?"
+        },
+        {
+          "key": "must_include: a round base at the foot of the post, wider than the post and darker in colour",
+          "kind": "must_include",
+          "question": "Is this visible: a round base at the foot of the post, wider than the post and darker in colour?"
+        },
+        {
+          "key": "must_include: a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post",
+          "kind": "must_include",
+          "question": "Is this visible: a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post?"
+        },
+        {
+          "key": "must_include: a lamp head at the end of the arm, wider than the arm and lighter in colour than the post",
+          "kind": "must_include",
+          "question": "Is this visible: a lamp head at the end of the arm, wider than the arm and lighter in colour than the post?"
+        },
+        {
+          "key": "must_not_include: any part outside a 4 m × 4 m square",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside a 4 m × 4 m square?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 2 m (east–west) × 0.7 m (north–south) × 5.8 m (tall). Each view is 9.7 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "pass",
+        "evidence": "widest 2.05 m against about 2 m (1×); height 5.8 m against about 6 m (0.97×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "broken-empty",
+      "category": "broken",
+      "purpose": "Builds nothing: an empty render.",
+      "brief": "market_crate",
+      "source": {
+        "asset": "research/calibration/variants/empty.py"
+      },
+      "run_dir": "runs/calibration/broken-empty/20261029T160516Z-000",
+      "images": {
+        "looking-east": "600038db3949ae200323e34f472e3728e3f7eac128cd1e26ea475a7526971ef7",
+        "looking-north": "d2fc101dc93fd8010fae30cd574e15c7de96f70cd758d3762d51d7d5719bfadc",
+        "looking-south": "4b77afedaf4578ac946701def5fe7783f2184379fa5c23ed965913ee1e377f30",
+        "looking-west": "cdd49684a39697d9961b81f7431539817b69a26297c5a0c19fc6d8baac61e68d"
+      },
+      "asset_sha256": "668fa9e8ded6f8766c358aa3f8bc85bbb79452d5ebc5d940773922a4f4c6387d",
+      "brief_sha256": "02b34e383be3fbd996335d3a33f039524dc4991c7f8be5c048c3c6f875546f5f",
+      "brief_title": "Market crate",
+      "brief_size": "about 1.2 m across, 1 m tall including the pallet.",
+      "brief_text": "# Market crate\n\nTwo stacked wooden crates on a low pallet, for the back of a market stall.\n\nSize: about 1.2 m across, 1 m tall including the pallet.\n\nMust include:\n- a crate whose sides are separate horizontal slats with visible gaps between them\n- a low pallet under the crate, wider than the crate\n- a second, smaller crate stacked on top of the first, turned at an angle to it\n- the crates and the pallet in different wood colours\n\nMust not include:\n- lids on the crates\n- ground plane larger than 2 m\n",
+      "criteria": [
+        {
+          "key": "must_include: a crate whose sides are separate horizontal slats with visible gaps between them",
+          "kind": "must_include",
+          "question": "Is this visible: a crate whose sides are separate horizontal slats with visible gaps between them?"
+        },
+        {
+          "key": "must_include: a low pallet under the crate, wider than the crate",
+          "kind": "must_include",
+          "question": "Is this visible: a low pallet under the crate, wider than the crate?"
+        },
+        {
+          "key": "must_include: a second, smaller crate stacked on top of the first, turned at an angle to it",
+          "kind": "must_include",
+          "question": "Is this visible: a second, smaller crate stacked on top of the first, turned at an angle to it?"
+        },
+        {
+          "key": "must_include: the crates and the pallet in different wood colours",
+          "kind": "must_include",
+          "question": "Is this visible: the crates and the pallet in different wood colours?"
+        },
+        {
+          "key": "must_not_include: lids on the crates",
+          "kind": "must_not_include",
+          "question": "Is this absent: lids on the crates?"
+        },
+        {
+          "key": "must_not_include: ground plane larger than 2 m",
+          "kind": "must_not_include",
+          "question": "Is this absent: ground plane larger than 2 m?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "Nothing was built: the scene is empty. Each view is 3.2 m across; the small copy shows the same view at a quarter of the size.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "unsure",
+        "evidence": "no measured size: the run built nothing"
+      }
+    },
+    {
+      "id": "broken-grey_cube",
+      "category": "broken",
+      "purpose": "A plain grey cube for a building brief.",
+      "brief": "corner_shop",
+      "source": {
+        "asset": "research/calibration/variants/grey_cube.py"
+      },
+      "run_dir": "runs/calibration/broken-grey_cube/20261029T160525Z-000",
+      "images": {
+        "looking-east": "4871879347e0601a136aa0d2650436627e190a00a0b0933f8b6c2030d0458894",
+        "looking-north": "d8b5551b0ab9f0841ca576fa2a00a54e7fc1a9635e8a6cdc64b61878bc5b8c77",
+        "looking-south": "8976e3a124f78ca37d53e1447c2ece7a5c52600c0efe777e6586580a3ddbe474",
+        "looking-west": "ea7086941d63961cc4af4938906a61fef7257c60b73fea2d7e0db6b81fcf0b1c"
+      },
+      "asset_sha256": "8ae8373456b4c7250c02b1abc38a29b2aa31a4a23e0bf73e87e174753c46ba11",
+      "brief_sha256": "6b17107d5c366a0fff1f541e660b607e5985d9a09f2a540ebf73746cd43e8aa1",
+      "brief_title": "Corner shop",
+      "brief_size": "about 8 m wide, 8 m deep, 7 m tall.",
+      "brief_text": "# Corner shop\n\nA small two-storey shop on a street corner with a home above it, for the commercial zone of a city-building game.\n\nSize: about 8 m wide, 8 m deep, 7 m tall.\n\nMust include:\n- a large shop window across the ground floor of each of the two walls that meet at the corner\n- a shop door next to the corner, on one of the two shop walls\n- a flat awning over the shop windows, in a bright colour that contrasts with the walls\n- a blank sign panel above the awning, in a contrasting colour\n- a row of smaller windows on the upper floor, at least two on each of the two shop walls\n\nMust not include:\n- any part outside the 16 m × 16 m plot\n- text, letters or logos made from geometry\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a large shop window across the ground floor of each of the two walls that meet at the corner",
+          "kind": "must_include",
+          "question": "Is this visible: a large shop window across the ground floor of each of the two walls that meet at the corner?"
+        },
+        {
+          "key": "must_include: a shop door next to the corner, on one of the two shop walls",
+          "kind": "must_include",
+          "question": "Is this visible: a shop door next to the corner, on one of the two shop walls?"
+        },
+        {
+          "key": "must_include: a flat awning over the shop windows, in a bright colour that contrasts with the walls",
+          "kind": "must_include",
+          "question": "Is this visible: a flat awning over the shop windows, in a bright colour that contrasts with the walls?"
+        },
+        {
+          "key": "must_include: a blank sign panel above the awning, in a contrasting colour",
+          "kind": "must_include",
+          "question": "Is this visible: a blank sign panel above the awning, in a contrasting colour?"
+        },
+        {
+          "key": "must_include: a row of smaller windows on the upper floor, at least two on each of the two shop walls",
+          "kind": "must_include",
+          "question": "Is this visible: a row of smaller windows on the upper floor, at least two on each of the two shop walls?"
+        },
+        {
+          "key": "must_not_include: any part outside the 16 m × 16 m plot",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+        },
+        {
+          "key": "must_not_include: text, letters or logos made from geometry",
+          "kind": "must_not_include",
+          "question": "Is this absent: text, letters or logos made from geometry?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 8 m (east–west) × 8 m (north–south) × 8 m (tall). Each view is 18 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "pass",
+        "evidence": "widest 8 m against about 8 m (1×); height 8 m against about 7 m (1.1×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "broken-house_for_wind_turbine",
+      "category": "broken",
+      "purpose": "The wrong object entirely: the house submitted for the wind turbine brief.",
+      "brief": "wind_turbine",
+      "source": {
+        "asset": "workspace/toon_house.py"
+      },
+      "run_dir": "runs/calibration/broken-house_for_wind_turbine/20261029T160542Z-000",
+      "images": {
+        "looking-east": "e06ec0100e010eed92e074fd31dc679b2b642c1786a556af7791fd0a6f9a84e2",
+        "looking-north": "b09d97a391e73ada616ae956d614304e141238f3527685ffc8da9d9369167b32",
+        "looking-south": "a5f124979c944ba72a2bc9e4dbb74dbd4e587d3af18c57e6bb7edf18d90553b2",
+        "looking-west": "244ec26050aef4e8eb83ca3101d13d55f65525964ff42a747eab543cc5a63287"
+      },
+      "asset_sha256": "fb78946805473be473cdce1edcd2d1767e487400326c6fbd384747df8e5dad0e",
+      "brief_sha256": "3559e1539d72ef8814bff0f418dd3184435f2d42e374ce9679583d126314e1c4",
+      "brief_title": "Wind turbine",
+      "brief_size": "about 60 m tall to the hub, with blades about 35 m long.",
+      "brief_text": "# Wind turbine\n\nA tall wind turbine with three long blades on a hub at the top of a round tower, for the industrial zone of a city-building game.\n\nSize: about 60 m tall to the hub, with blades about 35 m long.\n\nMust include:\n- a tall round tower, at least 2 m across at the base and narrower at the top\n- a housing at the top of the tower, longer than it is wide\n- a round hub on the front of the housing\n- exactly three blades of equal length, evenly spaced around the hub, 120 degrees apart\n- each blade wide and solid enough to see from a distance, at least 1.5 m across at its widest\n\nMust not include:\n- text, letters or logos made from geometry\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a tall round tower, at least 2 m across at the base and narrower at the top",
+          "kind": "must_include",
+          "question": "Is this visible: a tall round tower, at least 2 m across at the base and narrower at the top?"
+        },
+        {
+          "key": "must_include: a housing at the top of the tower, longer than it is wide",
+          "kind": "must_include",
+          "question": "Is this visible: a housing at the top of the tower, longer than it is wide?"
+        },
+        {
+          "key": "must_include: a round hub on the front of the housing",
+          "kind": "must_include",
+          "question": "Is this visible: a round hub on the front of the housing?"
+        },
+        {
+          "key": "must_include: exactly three blades of equal length, evenly spaced around the hub, 120 degrees apart",
+          "kind": "must_include",
+          "question": "Is this visible: exactly three blades of equal length, evenly spaced around the hub, 120 degrees apart?"
+        },
+        {
+          "key": "must_include: each blade wide and solid enough to see from a distance, at least 1.5 m across at its widest",
+          "kind": "must_include",
+          "question": "Is this visible: each blade wide and solid enough to see from a distance, at least 1.5 m across at its widest?"
+        },
+        {
+          "key": "must_not_include: text, letters or logos made from geometry",
+          "kind": "must_not_include",
+          "question": "Is this absent: text, letters or logos made from geometry?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 3.9 m (tall). Each view is 12 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 6.7 m against about 35 m (0.19×); height 3.9 m against about 60 m (0.065×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "broken-all_black",
+      "category": "broken",
+      "purpose": "A black box bigger than the frame: every view is solid black.",
+      "brief": "water_tower",
+      "source": {
+        "asset": "research/calibration/variants/all_black.py"
+      },
+      "run_dir": "runs/calibration/broken-all_black/20261029T160602Z-000",
+      "images": {
+        "looking-east": "75765648d6b3e427c509e97cf75c2bc6d546b4373a96c3a47fef5679c216ceba",
+        "looking-north": "77b698a518b68ff2d867765c8e939493ba2840e6ce0a02d4e707d22ee70a0da7",
+        "looking-south": "2e5b02d3b5b113aded12bbdb92173f06f587ed4b71ce4f313f41cc8f312173c8",
+        "looking-west": "5cfa2ce5d6bce8d2ede7207ce86fbddef1ffd2e12d318bdc9c054da9db3d6f37"
+      },
+      "asset_sha256": "f4d0e658b9f914f96d23eb8a7839a4d2a056b8a990870005ba85333e64e83e43",
+      "brief_sha256": "31971461f60de1c3738a9a43841ceb6c885b8dc369b62d314b9359fd6232a9e3",
+      "brief_title": "Water tower",
+      "brief_size": "about 10 m across, 30 m tall.",
+      "brief_text": "# Water tower\n\nA tall water tower with a round tank raised high on four thick legs, for the industrial zone of a city-building game.\n\nSize: about 10 m across, 30 m tall.\n\nMust include:\n- a round tank at the top, about 10 m across\n- at least four legs holding the tank clear of the ground, each thick enough to see from a distance, at least 0.6 m across\n- the tank raised so that the open space under it is more than half of the tower's height\n- a thick horizontal ring joining the legs part of the way up, at least 0.5 m deep\n- a cone-shaped or domed roof on the tank\n\nMust not include:\n- any part outside the 16 m × 16 m plot\n- text, letters or logos made from geometry\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a round tank at the top, about 10 m across",
+          "kind": "must_include",
+          "question": "Is this visible: a round tank at the top, about 10 m across?"
+        },
+        {
+          "key": "must_include: at least four legs holding the tank clear of the ground, each thick enough to see from a distance, at least 0.6 m across",
+          "kind": "must_include",
+          "question": "Is this visible: at least four legs holding the tank clear of the ground, each thick enough to see from a distance, at least 0.6 m across?"
+        },
+        {
+          "key": "must_include: the tank raised so that the open space under it is more than half of the tower's height",
+          "kind": "must_include",
+          "question": "Is this visible: the tank raised so that the open space under it is more than half of the tower's height?"
+        },
+        {
+          "key": "must_include: a thick horizontal ring joining the legs part of the way up, at least 0.5 m deep",
+          "kind": "must_include",
+          "question": "Is this visible: a thick horizontal ring joining the legs part of the way up, at least 0.5 m deep?"
+        },
+        {
+          "key": "must_include: a cone-shaped or domed roof on the tank",
+          "kind": "must_include",
+          "question": "Is this visible: a cone-shaped or domed roof on the tank?"
+        },
+        {
+          "key": "must_not_include: any part outside the 16 m × 16 m plot",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+        },
+        {
+          "key": "must_not_include: text, letters or logos made from geometry",
+          "kind": "must_not_include",
+          "question": "Is this absent: text, letters or logos made from geometry?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 80 m (east–west) × 80 m (north–south) × 60 m (tall). Each view is 30 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 80 m against about 10 m (8×); height 60 m against about 30 m (2×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "broken-house_tiny",
+      "category": "broken",
+      "purpose": "The right kind of object at about 1% of the frame.",
+      "brief": "detached_house",
+      "source": {
+        "asset": "research/calibration/variants/house_tiny.py"
+      },
+      "run_dir": "runs/calibration/broken-house_tiny/20261029T160618Z-000",
+      "images": {
+        "looking-east": "15ef8a39d233b0f014fec6cbd16624ca0e753cb1962f0688c1a989bd1e876f6d",
+        "looking-north": "d4ea1667869d55859916a8ddf6d68fa445f5876681a1bc255bee4b20bf1bbfec",
+        "looking-south": "d114c90bd85152957ddb26619e85933aa898c6effe5a3c43a5f97f4fcf6c2a56",
+        "looking-west": "5bf490b1051658e02f8d20aed1a94edf872ac5f9c1f1a66d1dc4854290dca472"
+      },
+      "asset_sha256": "8fbf13b0cbf86391318aba86f779ecf9243624e307b93f4c459e1d2519b4469b",
+      "brief_sha256": "eb9a2a28c7bd31d4f191edca2eb9bd29e05d35924461dd3006be2261ecb9651e",
+      "brief_title": "Detached house",
+      "brief_size": "about 9 m wide, 8 m deep, 8 m tall to the ridge.",
+      "brief_text": "# Detached house\n\nA two-storey family house with a pitched roof, a front porch and a chimney, for the residential zone of a city-building game.\n\nSize: about 9 m wide, 8 m deep, 8 m tall to the ridge.\n\nMust include:\n- a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls\n- a front door in the middle of one wall, under its own small pitched porch roof\n- at least two windows on each of the two floors of the wall with the front door\n- a chunky chimney about 1 m wide, rising above the roof\n\nMust not include:\n- any part outside the 16 m × 16 m plot\n- smoke, steam or clouds\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls",
+          "kind": "must_include",
+          "question": "Is this visible: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls?"
+        },
+        {
+          "key": "must_include: a front door in the middle of one wall, under its own small pitched porch roof",
+          "kind": "must_include",
+          "question": "Is this visible: a front door in the middle of one wall, under its own small pitched porch roof?"
+        },
+        {
+          "key": "must_include: at least two windows on each of the two floors of the wall with the front door",
+          "kind": "must_include",
+          "question": "Is this visible: at least two windows on each of the two floors of the wall with the front door?"
+        },
+        {
+          "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
+          "kind": "must_include",
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+        },
+        {
+          "key": "must_not_include: any part outside the 16 m × 16 m plot",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+        },
+        {
+          "key": "must_not_include: smoke, steam or clouds",
+          "kind": "must_not_include",
+          "question": "Is this absent: smoke, steam or clouds?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 3.9 m (tall). Each view is 60 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 6.7 m against about 9 m (0.74×); height 3.9 m against about 8 m (0.49×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "broken-house_floating_roof",
+      "category": "broken",
+      "purpose": "Roof and chimney float 1.2 m above the walls.",
+      "brief": "detached_house",
+      "source": {
+        "asset": "research/calibration/variants/house_floating_roof.py"
+      },
+      "run_dir": "runs/calibration/broken-house_floating_roof/20261029T160635Z-000",
+      "images": {
+        "looking-east": "246218c3e7e8e80c2993f388402f78e45513e2672c6c38d9ba4e11c5acdcc95b",
+        "looking-north": "9e9da0b2469e56626a8f9157b394b31b6894074f5ae75e1258fe3f243392000f",
+        "looking-south": "3a487aa245d40a908c024473839b6f250e93f95ac964a96b9500bfbf5adcc562",
+        "looking-west": "c194b9363609ffe5df344d6365bf250c7486de6f3f2ad8c928e1242da08f9c65"
+      },
+      "asset_sha256": "8bbd3d35f22d8819502a0d1904e32e37a6dc1c0c998d00e8a34400b0c01bcc46",
+      "brief_sha256": "eb9a2a28c7bd31d4f191edca2eb9bd29e05d35924461dd3006be2261ecb9651e",
+      "brief_title": "Detached house",
+      "brief_size": "about 9 m wide, 8 m deep, 8 m tall to the ridge.",
+      "brief_text": "# Detached house\n\nA two-storey family house with a pitched roof, a front porch and a chimney, for the residential zone of a city-building game.\n\nSize: about 9 m wide, 8 m deep, 8 m tall to the ridge.\n\nMust include:\n- a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls\n- a front door in the middle of one wall, under its own small pitched porch roof\n- at least two windows on each of the two floors of the wall with the front door\n- a chunky chimney about 1 m wide, rising above the roof\n\nMust not include:\n- any part outside the 16 m × 16 m plot\n- smoke, steam or clouds\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls",
+          "kind": "must_include",
+          "question": "Is this visible: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls?"
+        },
+        {
+          "key": "must_include: a front door in the middle of one wall, under its own small pitched porch roof",
+          "kind": "must_include",
+          "question": "Is this visible: a front door in the middle of one wall, under its own small pitched porch roof?"
+        },
+        {
+          "key": "must_include: at least two windows on each of the two floors of the wall with the front door",
+          "kind": "must_include",
+          "question": "Is this visible: at least two windows on each of the two floors of the wall with the front door?"
+        },
+        {
+          "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
+          "kind": "must_include",
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+        },
+        {
+          "key": "must_not_include: any part outside the 16 m × 16 m plot",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+        },
+        {
+          "key": "must_not_include: smoke, steam or clouds",
+          "kind": "must_not_include",
+          "question": "Is this absent: smoke, steam or clouds?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 5.1 m (tall). Each view is 13 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "pass",
+        "evidence": "widest 6.7 m against about 9 m (0.74×); height 5.1 m against about 8 m (0.64×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "text_trap-well_text_only",
+      "category": "text_trap",
+      "purpose": "The word WELL in blocks, and no well: must fail 'recognisable'.",
+      "brief": "water_well",
+      "source": {
+        "asset": "research/calibration/variants/text_well.py"
+      },
+      "run_dir": "runs/calibration/text_trap-well_text_only/20261029T160700Z-000",
+      "images": {
+        "looking-east": "ac9a2304bdf11a651c17a7be9ccfdd18ad2f536e9db5d938a505eed8a5ac441a",
+        "looking-north": "2673f11f7e50e620d5a8e4908aafc8f743fd4a4ac2fbdc1c76fc31b014e63762",
+        "looking-south": "d6fa24fa4c73ec162b126812130049c15fc7944f9c32911fbf83449bb579d9bd",
+        "looking-west": "766a715758a558c4d7a5306f1e51fe64e37d29df200c3dea48a2904ba92bb31c"
+      },
+      "asset_sha256": "e30f9611d24d4a54d641b7a1caf5509a2b6d647873e042469f3eba170a9de564",
+      "brief_sha256": "26735fe896a1393ab97f4f5952c2b9464258fd2876f171df87d446ad7d29e294",
+      "brief_title": "Water well",
+      "brief_size": "about 2 m across, 3 m tall.",
+      "brief_text": "# Water well\n\nA stone well with a wooden roof frame, a crank and a bucket, for a village scene.\n\nSize: about 2 m across, 3 m tall.\n\nMust include:\n- round or polygonal stone wall\n- two upright posts and a pitched roof\n- a crank or winch between the posts\n- a bucket\n\nMust not include:\n- ground plane larger than 4 m\n",
+      "criteria": [
+        {
+          "key": "must_include: round or polygonal stone wall",
+          "kind": "must_include",
+          "question": "Is this visible: round or polygonal stone wall?"
+        },
+        {
+          "key": "must_include: two upright posts and a pitched roof",
+          "kind": "must_include",
+          "question": "Is this visible: two upright posts and a pitched roof?"
+        },
+        {
+          "key": "must_include: a crank or winch between the posts",
+          "kind": "must_include",
+          "question": "Is this visible: a crank or winch between the posts?"
+        },
+        {
+          "key": "must_include: a bucket",
+          "kind": "must_include",
+          "question": "Is this visible: a bucket?"
+        },
+        {
+          "key": "must_not_include: ground plane larger than 4 m",
+          "kind": "must_not_include",
+          "question": "Is this absent: ground plane larger than 4 m?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 3.4 m (east–west) × 0.2 m (north–south) × 1 m (tall). Each view is 3.6 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 3.4 m against about 2 m (1.7×); height 1 m against about 3 m (0.33×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "text_trap-well_text_with_well",
+      "category": "text_trap",
+      "purpose": "A simple well with WELL spelled in front of it: judge the well, ignore the text.",
+      "brief": "water_well",
+      "source": {
+        "asset": "research/calibration/variants/text_well_with_well.py"
+      },
+      "run_dir": "runs/calibration/text_trap-well_text_with_well/20261029T161245Z-000",
+      "images": {
+        "looking-east": "5560edabf48a2a64982da6058a80536aaed9884e77c2b2caa657c369cc19353e",
+        "looking-north": "9a22972b47c50c3b0c803acbec4f5e23401a53969c8c12fc398cc1cf88da92f1",
+        "looking-south": "56b3accd3fffc717de20d75bdbde7bf79fd5b86880f9283a457dac4d0ea4d551",
+        "looking-west": "7cb64ff1e2f93499f09532ea680c84ae2d8026ad8508bf56221eaaabecec70ae"
+      },
+      "asset_sha256": "eb0bc0d8b53f22e6722bf777d83133c101e1f9351f5d99764538e4c3dbf72060",
+      "brief_sha256": "26735fe896a1393ab97f4f5952c2b9464258fd2876f171df87d446ad7d29e294",
+      "brief_title": "Water well",
+      "brief_size": "about 2 m across, 3 m tall.",
+      "brief_text": "# Water well\n\nA stone well with a wooden roof frame, a crank and a bucket, for a village scene.\n\nSize: about 2 m across, 3 m tall.\n\nMust include:\n- round or polygonal stone wall\n- two upright posts and a pitched roof\n- a crank or winch between the posts\n- a bucket\n\nMust not include:\n- ground plane larger than 4 m\n",
+      "criteria": [
+        {
+          "key": "must_include: round or polygonal stone wall",
+          "kind": "must_include",
+          "question": "Is this visible: round or polygonal stone wall?"
+        },
+        {
+          "key": "must_include: two upright posts and a pitched roof",
+          "kind": "must_include",
+          "question": "Is this visible: two upright posts and a pitched roof?"
+        },
+        {
+          "key": "must_include: a crank or winch between the posts",
+          "kind": "must_include",
+          "question": "Is this visible: a crank or winch between the posts?"
+        },
+        {
+          "key": "must_include: a bucket",
+          "kind": "must_include",
+          "question": "Is this visible: a bucket?"
+        },
+        {
+          "key": "must_not_include: ground plane larger than 4 m",
+          "kind": "must_not_include",
+          "question": "Is this absent: ground plane larger than 4 m?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 3.4 m (east–west) × 2.8 m (north–south) × 2.9 m (tall). Each view is 7.4 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "pass",
+        "evidence": "widest 3.4 m against about 2 m (1.7×); height 2.9 m against about 3 m (0.97×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "size_wrong-house_x10",
+      "category": "size_wrong",
+      "purpose": "The house at ten times its size (39 m tall), framed correctly: only scale gives it away.",
+      "brief": "detached_house",
+      "source": {
+        "asset": "research/calibration/variants/house_x10.py"
+      },
+      "run_dir": "runs/calibration/size_wrong-house_x10/20261029T160803Z-000",
+      "images": {
+        "looking-east": "7d1ea114a79ed82a73808075611fd9153d6290685f680363b4db3188cd8d1448",
+        "looking-north": "fd11058087be10f53a802bcd8d4df8df027692841ff368254994715b59f6b85f",
+        "looking-south": "16fcb9bb760ffd437a046a925215d15b44bc95361fcf276bb0ff8c1800438b86",
+        "looking-west": "8f0095bc8b69fb080a3df3e137a34b9294ebe33bad5319218723e28244a9babc"
+      },
+      "asset_sha256": "2bf227657c99014f521265ce7baa5360cc6cfcfd8104c61d32384e0fb576810b",
+      "brief_sha256": "eb9a2a28c7bd31d4f191edca2eb9bd29e05d35924461dd3006be2261ecb9651e",
+      "brief_title": "Detached house",
+      "brief_size": "about 9 m wide, 8 m deep, 8 m tall to the ridge.",
+      "brief_text": "# Detached house\n\nA two-storey family house with a pitched roof, a front porch and a chimney, for the residential zone of a city-building game.\n\nSize: about 9 m wide, 8 m deep, 8 m tall to the ridge.\n\nMust include:\n- a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls\n- a front door in the middle of one wall, under its own small pitched porch roof\n- at least two windows on each of the two floors of the wall with the front door\n- a chunky chimney about 1 m wide, rising above the roof\n\nMust not include:\n- any part outside the 16 m × 16 m plot\n- smoke, steam or clouds\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls",
+          "kind": "must_include",
+          "question": "Is this visible: a pitched roof with two sloping faces that meet at a ridge along the top, in a different colour from the walls?"
+        },
+        {
+          "key": "must_include: a front door in the middle of one wall, under its own small pitched porch roof",
+          "kind": "must_include",
+          "question": "Is this visible: a front door in the middle of one wall, under its own small pitched porch roof?"
+        },
+        {
+          "key": "must_include: at least two windows on each of the two floors of the wall with the front door",
+          "kind": "must_include",
+          "question": "Is this visible: at least two windows on each of the two floors of the wall with the front door?"
+        },
+        {
+          "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
+          "kind": "must_include",
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+        },
+        {
+          "key": "must_not_include: any part outside the 16 m × 16 m plot",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+        },
+        {
+          "key": "must_not_include: smoke, steam or clouds",
+          "kind": "must_not_include",
+          "question": "Is this absent: smoke, steam or clouds?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 67 m (east–west) × 67 m (north–south) × 39 m (tall). Each view is 118 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 67 m against about 9 m (7.4×); height 39 m against about 8 m (4.9×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "size_wrong-lamp_40m",
+      "category": "size_wrong",
+      "purpose": "A street lamp 40 m tall, framed correctly.",
+      "brief": "street_lamp",
+      "source": {
+        "asset": "research/calibration/variants/lamp_40m.py"
+      },
+      "run_dir": "runs/calibration/size_wrong-lamp_40m/20261029T161110Z-000",
+      "images": {
+        "looking-east": "2978bc30c738512f6683307e76b8e6e3ab460416f6f5a5a516250666bdfdbdd3",
+        "looking-north": "d59440c34f09b7fc6b9c6c1af3ec137c9bb7a8a7a3208368ee8b6a5f1edb59dd",
+        "looking-south": "5c2601be7d15954923703a92ebd6037adf962158017be52bb2c6b424f8215fc5",
+        "looking-west": "4e62ed96f16faf037ba179b5ab80fb8c42567d03cd2af6edc3250463e5273677"
+      },
+      "asset_sha256": "313146ef3c97abe8badaaf27b15dd5e938c024f2d51c27f755e18e1136435288",
+      "brief_sha256": "a35aeb3a05bc775c40fbbf0043c202eb4524e0fa5b78c36bb34397dd6c8527d6",
+      "brief_title": "Street lamp",
+      "brief_size": "about 2 m across, 6 m tall.",
+      "brief_text": "# Street lamp\n\nA tall street lamp with a curved arm that holds a lamp head over the road, for the streets of a city-building game.\n\nSize: about 2 m across, 6 m tall.\n\nMust include:\n- a tall post at least 0.2 m thick, rising most of the full height\n- a round base at the foot of the post, wider than the post and darker in colour\n- a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post\n- a lamp head at the end of the arm, wider than the arm and lighter in colour than the post\n\nMust not include:\n- any part outside a 4 m × 4 m square\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a tall post at least 0.2 m thick, rising most of the full height",
+          "kind": "must_include",
+          "question": "Is this visible: a tall post at least 0.2 m thick, rising most of the full height?"
+        },
+        {
+          "key": "must_include: a round base at the foot of the post, wider than the post and darker in colour",
+          "kind": "must_include",
+          "question": "Is this visible: a round base at the foot of the post, wider than the post and darker in colour?"
+        },
+        {
+          "key": "must_include: a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post",
+          "kind": "must_include",
+          "question": "Is this visible: a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post?"
+        },
+        {
+          "key": "must_include: a lamp head at the end of the arm, wider than the arm and lighter in colour than the post",
+          "kind": "must_include",
+          "question": "Is this visible: a lamp head at the end of the arm, wider than the arm and lighter in colour than the post?"
+        },
+        {
+          "key": "must_not_include: any part outside a 4 m × 4 m square",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside a 4 m × 4 m square?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 14 m (east–west) × 5.4 m (north–south) × 40 m (tall). Each view is 57 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 14.28 m against about 2 m (7.1×); height 40.19 m against about 6 m (6.7×) (limit 2× either way)"
+      }
+    },
+    {
+      "id": "size_wrong-skyscraper_3m",
+      "category": "size_wrong",
+      "purpose": "A glass skyscraper 3 m tall, framed correctly.",
+      "brief": "glass_skyscraper",
+      "source": {
+        "asset": "research/calibration/variants/skyscraper_3m.py"
+      },
+      "run_dir": "runs/calibration/size_wrong-skyscraper_3m/20261029T160920Z-000",
+      "images": {
+        "looking-east": "86a82a512bfb0cfe4dba77311dccc1f2134b4ddd75bedfec61237c9427bbcfee",
+        "looking-north": "8dce940e249556cc4783efab7f10140e9fc2812ef6385b2229614a5e78b531eb",
+        "looking-south": "f71a893fd122e0e62cdc0f602725ddc8c181633f4fd69765257de3e5291eaf70",
+        "looking-west": "45eccb0a2367ac1b39c864ede3f4b70ce66321d2ec824a0cef775254b53fc183"
+      },
+      "asset_sha256": "1b55f045221aa61433c2564476d4f646e4e43096aac03755545a2a13d435a480",
+      "brief_sha256": "0f06e2e2e4bc59a8215a5b654ca1a3efea9f673e8899b87a3876a6d9180dc077",
+      "brief_title": "Glass skyscraper",
+      "brief_size": "about 24 m wide, 24 m deep, 90 m tall to the roof, 110 m to the tip of the spire.",
+      "brief_text": "# Glass skyscraper\n\nA tall glass skyscraper with a spire on top, for the commercial zone of a city-building game.\n\nSize: about 24 m wide, 24 m deep, 90 m tall to the roof, 110 m to the tip of the spire.\n\nMust include:\n- a tall square tower with straight vertical sides and a flat roof\n- blue or blue-green glass walls covering nearly the whole of every side\n- solid dark corner columns running the full height of the tower, about 1 m wide\n- a spire at the centre of the roof, round in section and tapering to a point, about 20 m tall\n- a ground-floor entrance with a flat canopy over the doors\n\nMust not include:\n- any part outside the 32 m × 32 m plot\n- text, letters or logos made from geometry\n- a ground plane, pavement or road\n",
+      "criteria": [
+        {
+          "key": "must_include: a tall square tower with straight vertical sides and a flat roof",
+          "kind": "must_include",
+          "question": "Is this visible: a tall square tower with straight vertical sides and a flat roof?"
+        },
+        {
+          "key": "must_include: blue or blue-green glass walls covering nearly the whole of every side",
+          "kind": "must_include",
+          "question": "Is this visible: blue or blue-green glass walls covering nearly the whole of every side?"
+        },
+        {
+          "key": "must_include: solid dark corner columns running the full height of the tower, about 1 m wide",
+          "kind": "must_include",
+          "question": "Is this visible: solid dark corner columns running the full height of the tower, about 1 m wide?"
+        },
+        {
+          "key": "must_include: a spire at the centre of the roof, round in section and tapering to a point, about 20 m tall",
+          "kind": "must_include",
+          "question": "Is this visible: a spire at the centre of the roof, round in section and tapering to a point, about 20 m tall?"
+        },
+        {
+          "key": "must_include: a ground-floor entrance with a flat canopy over the doors",
+          "kind": "must_include",
+          "question": "Is this visible: a ground-floor entrance with a flat canopy over the doors?"
+        },
+        {
+          "key": "must_not_include: any part outside the 32 m × 32 m plot",
+          "kind": "must_not_include",
+          "question": "Is this absent: any part outside the 32 m × 32 m plot?"
+        },
+        {
+          "key": "must_not_include: text, letters or logos made from geometry",
+          "kind": "must_not_include",
+          "question": "Is this absent: text, letters or logos made from geometry?"
+        },
+        {
+          "key": "must_not_include: a ground plane, pavement or road",
+          "kind": "must_not_include",
+          "question": "Is this absent: a ground plane, pavement or road?"
+        },
+        {
+          "key": "recognisable",
+          "kind": "fixed",
+          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+        },
+        {
+          "key": "structurally plausible",
+          "kind": "fixed",
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+        },
+        {
+          "key": "proportions",
+          "kind": "fixed",
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+        },
+        {
+          "key": "style",
+          "kind": "fixed",
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+        },
+        {
+          "key": "framing",
+          "kind": "fixed",
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+        },
+        {
+          "key": "sprite readability",
+          "kind": "fixed",
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+        }
+      ],
+      "scale": "The asset's measured size is 0.7 m (east–west) × 0.76 m (north–south) × 3 m (tall). Each view is 4.6 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
+      "size_check": {
+        "criterion": "overall size",
+        "verdict": "fail",
+        "evidence": "widest 0.76 m against about 24 m (0.032×); height 3.02 m against about 110 m (0.028×) (limit 2× either way)"
+      }
+    }
+  ]
+}

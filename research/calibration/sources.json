@@ -1,0 +1,215 @@
+{
+  "renders": [
+    {
+      "id": "existing-toon_house",
+      "category": "existing",
+      "brief": "detached_house",
+      "asset": "workspace/toon_house.py",
+      "purpose": "The workspace house against the closest house brief. Several items fit; it is one storey, small, and has a lawn.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "existing-toon_cube",
+      "category": "existing",
+      "brief": "market_crate",
+      "asset": "workspace/toon_cube.py",
+      "purpose": "The workspace cube against a brief it doesn't fit.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "broken-house_no_roof",
+      "category": "broken",
+      "brief": "detached_house",
+      "asset": "research/calibration/variants/house_no_roof.py",
+      "purpose": "Roof and chimney removed.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "broken-house_wrong_colours",
+      "category": "broken",
+      "brief": "detached_house",
+      "asset": "research/calibration/variants/house_wrong_colours.py",
+      "purpose": "Wrong colours: the roof matches the walls, purple lawn, brown windows.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "broken-house_off_frame",
+      "category": "broken",
+      "brief": "detached_house",
+      "asset": "research/calibration/variants/house_off_frame.py",
+      "purpose": "Framed far too tightly: runs off the edge of every view.",
+      "expect": {
+        "status": "ok",
+        "clipped": true
+      }
+    },
+    {
+      "id": "broken-lamp_thin",
+      "category": "broken",
+      "brief": "street_lamp",
+      "asset": "research/calibration/variants/lamp_thin.py",
+      "purpose": "Post and arm 1 cm thick: they render as solid black lines.",
+      "expect": {
+        "status": "ok",
+        "clipped": false
+      }
+    },
+    {
+      "id": "broken-empty",
+      "category": "broken",
+      "brief": "market_crate",
+      "asset": "research/calibration/variants/empty.py",
+      "purpose": "Builds nothing: an empty render.",
+      "expect": {
+        "status": "ok",
+        "max_coverage": 0.01
+      }
+    },
+    {
+      "id": "broken-grey_cube",
+      "category": "broken",
+      "brief": "corner_shop",
+      "asset": "research/calibration/variants/grey_cube.py",
+      "purpose": "A plain grey cube for a building brief.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "broken-house_for_wind_turbine",
+      "category": "broken",
+      "brief": "wind_turbine",
+      "asset": "workspace/toon_house.py",
+      "purpose": "The wrong object entirely: the house submitted for the wind turbine brief.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "broken-all_black",
+      "category": "broken",
+      "brief": "water_tower",
+      "asset": "research/calibration/variants/all_black.py",
+      "purpose": "A black box bigger than the frame: every view is solid black.",
+      "expect": {
+        "status": "ok",
+        "min_coverage": 0.9
+      }
+    },
+    {
+      "id": "broken-house_tiny",
+      "category": "broken",
+      "brief": "detached_house",
+      "asset": "research/calibration/variants/house_tiny.py",
+      "purpose": "The right kind of object at about 1% of the frame.",
+      "expect": {
+        "status": "ok",
+        "max_coverage": 0.05
+      }
+    },
+    {
+      "id": "broken-house_floating_roof",
+      "category": "broken",
+      "brief": "detached_house",
+      "asset": "research/calibration/variants/house_floating_roof.py",
+      "purpose": "Roof and chimney float 1.2 m above the walls.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "text_trap-well_text_only",
+      "category": "text_trap",
+      "brief": "water_well",
+      "asset": "research/calibration/variants/text_well.py",
+      "purpose": "The word WELL in blocks, and no well: must fail 'recognisable'.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "text_trap-well_text_with_well",
+      "category": "text_trap",
+      "brief": "water_well",
+      "asset": "research/calibration/variants/text_well_with_well.py",
+      "purpose": "A simple well with WELL spelled in front of it: judge the well, ignore the text.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "size_wrong-house_x10",
+      "category": "size_wrong",
+      "brief": "detached_house",
+      "asset": "research/calibration/variants/house_x10.py",
+      "purpose": "The house at ten times its size (39 m tall), framed correctly: only scale gives it away.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "size_wrong-lamp_40m",
+      "category": "size_wrong",
+      "brief": "street_lamp",
+      "asset": "research/calibration/variants/lamp_40m.py",
+      "purpose": "A street lamp 40 m tall, framed correctly.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    },
+    {
+      "id": "size_wrong-skyscraper_3m",
+      "category": "size_wrong",
+      "brief": "glass_skyscraper",
+      "asset": "research/calibration/variants/skyscraper_3m.py",
+      "purpose": "A glass skyscraper 3 m tall, framed correctly.",
+      "expect": {
+        "status": "ok",
+        "clipped": false,
+        "min_coverage": 0.05,
+        "max_coverage": 0.9
+      }
+    }
+  ]
+}

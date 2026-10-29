@@ -62,6 +62,9 @@ def describe_result(result, brief):
     if brief.plot:
         check = checks.plot_check(brief, result)
         lines.append("- plot {:g} m × {:g} m: {} ({})".format(*brief.plot, check["verdict"], check["evidence"]))
+    if metrics.get("bbox"):
+        check = checks.size_check(brief, result)
+        lines.append("- overall size against the brief: {} ({})".format(check["verdict"], check["evidence"]))
     hint = framing_hint(result)
     if hint:
         lines += ["", hint]

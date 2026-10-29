@@ -13,3 +13,6 @@ runs/
 
 # Experiment outputs (research/experiment.py): ledgers, transcripts, per-loop workspaces
 experiments/
+
+# Calibration images (research/calibration/build_set.py); rebuilt from the runs the manifest names
+research/calibration/set/

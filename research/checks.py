@@ -5,8 +5,13 @@ Each check returns a verdict in the judge's format, ``{criterion, verdict, evide
 verdict always wins over a judged one: the judge's rubric drops any criterion a check decides.
 """
 
+from research.briefs import stated_size
+
 # Floating-point slack, in metres, on every measured limit.
 TOLERANCE = 0.01
+# Briefs give sizes as "about …". Within this factor either way counts as the right size; the
+# size-wrong calibration assets are off by 6 to 37 times.
+SIZE_FACTOR = 2.0
 
 
 def _verdict(criterion, verdict, evidence):
@@ -33,3 +38,33 @@ def plot_check(brief, result):
     evidence.append("lowest point z {:g} (limit ≥ 0)".format(min_z))
     inside = all(ok for *_, ok in checks) and above_ground
     return _verdict(criterion, "pass" if inside else "fail", "; ".join(evidence))
+
+
+def _compare(name, measured, stated):
+    """``(ok, evidence)`` for one dimension, or None when the brief doesn't state it."""
+    if stated is None:
+        return None
+    ratio = measured / stated if stated else float("inf")
+    ok = 1 / SIZE_FACTOR <= ratio <= SIZE_FACTOR
+    return ok, "{} {:g} m against about {:g} m ({:.2g}×)".format(name, round(measured, 2), stated, ratio)
+
+
+def size_check(brief, result):
+    """Is the asset's overall size within SIZE_FACTOR of the brief's ``Size:`` line?
+
+    Compares the widest horizontal measurement with the brief's widest length, and the height with
+    its tallest. Overall size can't be judged from the images, since every asset frames itself, so
+    it's measured instead; the rubric's "proportions" covers how the parts relate to each other.
+    """
+    criterion = "overall size"
+    bbox = (result.get("metrics") or {}).get("bbox")
+    if not bbox:
+        return _verdict(criterion, "unsure", "no measured size: the run built nothing")
+    widest, tallest = stated_size(brief.size)
+    compared = [item for item in (_compare("widest", max(bbox[0], bbox[1]), widest),
+                                  _compare("height", bbox[2], tallest)) if item]
+    if not compared:
+        return _verdict(criterion, "unsure", "the brief's Size: line gives no width or height")
+    verdict = "pass" if all(ok for ok, _ in compared) else "fail"
+    evidence = "; ".join(text for _, text in compared) + " (limit {:g}× either way)".format(SIZE_FACTOR)
+    return _verdict(criterion, verdict, evidence)
