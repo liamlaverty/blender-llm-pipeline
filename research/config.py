@@ -25,6 +25,7 @@ SCHEMA = {
     "variants": (True, None),
     "repetitions": (True, None),
     "briefs": (True, None),
+    "brief_dir": (False, None),        # None: research/briefs/; a subdirectory runs only its own briefs
     "iterations": (True, None),        # rewriter calls (each followed by a render) per loop
     "budget_usd": (True, None),
     "search_policy": (False, "revert_on_regression"),
@@ -98,6 +99,9 @@ def _check(config):
             fail("briefs", "must be a list of brief ids or one of {}".format(", ".join(BRIEF_SETS)))
     elif not isinstance(briefs, list) or not briefs or not all(isinstance(b, str) for b in briefs):
         fail("briefs", "must be a non-empty list of brief ids or one of {}".format(", ".join(BRIEF_SETS)))
+    if config["brief_dir"] is not None and not (isinstance(config["brief_dir"], str) and os.path.isdir(brief_dir(config))):
+        fail("brief_dir", "{!r} is not a directory (give it relative to the repo, e.g. "
+             "research/briefs/edinburgh-briefs)".format(config["brief_dir"]))
     if config["search_policy"] not in SEARCH_POLICIES:
         fail("search_policy", "must be one of {}".format(", ".join(SEARCH_POLICIES)))
     if not os.path.isfile(seed_path(config)):
@@ -129,8 +133,18 @@ def seed_path(config):
     return os.path.join(REPO_ROOT, config["seed"])
 
 
-def resolve_briefs(config, directory=briefs_module.BRIEFS_DIR):
+def brief_dir(config):
+    """Where the config's briefs live: research/briefs/ unless ``brief_dir`` names another directory.
+
+    Only that directory's own briefs are used, so a subdirectory such as edinburgh-briefs/ runs
+    without the top-level briefs, and the top level never picks up a subdirectory's.
+    """
+    return os.path.join(REPO_ROOT, config["brief_dir"]) if config.get("brief_dir") else briefs_module.BRIEFS_DIR
+
+
+def resolve_briefs(config, directory=None):
     """The config's briefs as parsed ``Brief``s, in a fixed order. Named sets need split.json."""
+    directory = directory or brief_dir(config)
     selection = config["briefs"]
     if isinstance(selection, list):
         found = {brief_id: os.path.join(directory, brief_id + ".md") for brief_id in selection}

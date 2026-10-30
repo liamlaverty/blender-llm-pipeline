@@ -9,6 +9,7 @@ library. **Nothing under `scripts/` imports this package**, so the harness stays
 | Path | What it is |
 | --- | --- |
 | `briefs/<brief_id>.md` | The tasks: one object per file, with a checklist the judge grades |
+| `briefs/<set>/<brief_id>.md` | A separate set, such as `edinburgh-briefs/`: run only through a config's `brief_dir` |
 | `briefs/_template.md` | The blank template, with the rule and examples for every field |
 | `briefs/split.json` | Which briefs are held out from prompt tuning. Made once, by `split_briefs` |
 | `seeds/stub.py` | The seed file every loop starts from: one 1 m box, default `CONFIG` |
@@ -84,8 +85,15 @@ python -m research.experiment status experiments/<id>/config.json
 ```
 
 Config keys: `id`, `variants` (`A-prime`, `B`, `C`, `D`), `repetitions`, `briefs` (a list of ids,
-or `all`, `training`, `held_out`), `iterations`, `budget_usd`, and optionally `search_policy`,
-`seed`, `models`, `prompts`, `prices`, `samples`, `timeout`. Unknown keys are rejected.
+or `all`, `training`, `held_out`), `iterations`, `budget_usd`, and optionally `brief_dir`,
+`search_policy`, `seed`, `models`, `prompts`, `prices`, `samples`, `timeout`. Unknown keys are
+rejected.
+
+`brief_dir` (relative to the repo) takes the briefs from one directory instead of
+`research/briefs/`, and only from that directory: `"brief_dir": "research/briefs/edinburgh-briefs"`
+with `"briefs": "all"` runs the Edinburgh set without re-running the top-level briefs, and the
+top level never picks up a subdirectory's briefs. `score` reads it from the experiment's saved
+config. Check a set with `python -m research.briefs check research/briefs/edinburgh-briefs`.
 
 Every loop uses all its iterations: it never stops early on an accepted run or on failures.
 Loops run in the order repetition → brief → variant, so a budget cap leaves the matrix even. Run

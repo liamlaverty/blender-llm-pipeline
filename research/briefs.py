@@ -1,6 +1,9 @@
 """Briefs: the tasks the experiment runs on, one markdown file each in research/briefs/.
 
-    python -m research.briefs check [paths...]
+    python -m research.briefs check [paths or directories...]
+
+A subdirectory, such as research/briefs/edinburgh-briefs/, holds a separate set: an experiment
+uses it through its config's ``brief_dir``, and runs only that directory's briefs.
 
 A brief describes an object, never the code. Its "Must include" items become the judge's rubric
 criteria, so the parser is strict on purpose: a vague or missing field becomes an unscoreable
@@ -346,8 +349,10 @@ def check(paths, out=None):
     for brief in briefs:
         warnings += plot_warnings(brief)
         warnings += size_warnings(brief)
-    if os.path.exists(SPLIT_PATH):
-        warnings += split_warnings(briefs, load_split())
+    # split.json covers the top-level briefs only; a subdirectory's set isn't split.
+    top_level = [brief for brief in briefs if os.path.dirname(brief.path) == os.path.abspath(BRIEFS_DIR)]
+    if top_level and os.path.exists(SPLIT_PATH):
+        warnings += split_warnings(top_level, load_split())
     for warning in warnings:
         print("warning  " + warning, file=out)
     return failures
@@ -357,10 +362,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m research.briefs", description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     check_parser = commands.add_parser("check", help="Validate briefs (default: every brief in research/briefs/).")
-    check_parser.add_argument("paths", nargs="*")
+    check_parser.add_argument("paths", nargs="*", help="brief files, or directories to check every brief in")
     args = parser.parse_args(argv)
 
-    paths = args.paths or brief_paths()
+    paths = [found for path in args.paths
+             for found in (brief_paths(path) if os.path.isdir(path) else [path])] if args.paths else brief_paths()
     if not paths:
         print("No briefs found in {}".format(BRIEFS_DIR))
         return 1

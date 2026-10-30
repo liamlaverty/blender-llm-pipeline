@@ -34,6 +34,7 @@ from harness.loop import Iteration
 
 from research import REPO_ROOT
 from research import briefs as briefs_module
+from research import config as config_module
 from research.judge import Judge, JudgeFailure, load_settings, pairwise_from_absolute
 from research.ledger import Ledger, failed_iterations
 from research.rerender import load_mapping
@@ -124,7 +125,7 @@ def score_experiment(experiment_dir, settings, judge=None, selector=None, only=N
     for loop_key, brief_id, history in finished_loops(rows, rerendered):
         if only and loop_key not in only:
             continue
-        brief = briefs_module.parse(os.path.join(briefs_module.BRIEFS_DIR, brief_id + ".md"))
+        brief = briefs_module.parse(os.path.join(config_module.brief_dir(config), brief_id + ".md"))
         selection = selected_by_loop.get((loop_key, selector.model, selector.prompt_version))
         if selection is None and "select" not in stages:
             log("{}: not selected yet; run the select stage first".format(loop_key))

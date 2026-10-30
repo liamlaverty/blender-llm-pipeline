@@ -432,6 +432,23 @@ def test_same_brief_pairs_and_flip_rate():
     assert report.flip_rate(rows) == (1, 3)
 
 
+def test_score_reads_briefs_from_the_experiments_brief_dir(tmp_path):
+    from research import score
+    from research.select import Selector
+    experiment, key = _experiment(tmp_path)
+    subset = tmp_path / "subset"
+    subset.mkdir()
+    text = open(os.path.join(briefs.BRIEFS_DIR, "detached_house.md"), encoding="utf-8").read()
+    (subset / "detached_house.md").write_text(text.replace("# Detached house", "# Subdirectory house", 1))
+    (experiment / "config.json").write_text(json.dumps({"seed": "research/seeds/stub.py", "brief_dir": str(subset)}))
+    sdk = AutoSDK()
+    ledger, client = _client(tmp_path, sdk, "c")
+    judge = Judge(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
+    selector = Selector(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
+    score.score_experiment(str(experiment), SELECT_SETTINGS, judge=judge, selector=selector, log=lambda *a: None)
+    assert sdk.requests and all("Subdirectory house" in json.dumps(request) for request in sdk.requests)
+
+
 def test_score_stages_run_separately(tmp_path):
     from research import score
     from research.select import Selector

@@ -1,6 +1,7 @@
 """Experiment config: validation, brief resolution and freezing."""
 
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -67,6 +68,19 @@ def test_resolve_named_briefs():
     assert [brief.id for brief in briefs] == ["water_well", "market_crate"]
     with pytest.raises(ConfigError, match="no such brief"):
         config_module.resolve_briefs(config_module.validate(_config(briefs=["no_such_brief"])))
+
+
+def test_brief_dir_runs_only_that_directorys_briefs():
+    assert config_module.validate(_config())["brief_dir"] is None  # existing frozen configs still match
+    config = config_module.validate(_config(briefs="all", brief_dir="research/briefs/edinburgh-briefs"))
+    paths = {os.path.dirname(brief.path) for brief in config_module.resolve_briefs(config)}
+    assert paths == {os.path.join(briefs_module.BRIEFS_DIR, "edinburgh-briefs")}
+    top_level = config_module.resolve_briefs(config_module.validate(_config(briefs="all")), directory=None)
+    assert all(os.path.dirname(brief.path) == briefs_module.BRIEFS_DIR for brief in top_level)
+    with pytest.raises(ConfigError, match="no such brief"):
+        config_module.resolve_briefs(config_module.validate(_config(brief_dir="research/briefs/edinburgh-briefs")))
+    with pytest.raises(ConfigError, match="brief_dir"):
+        config_module.validate(_config(brief_dir="research/briefs/no-such-set"))
 
 
 def test_named_sets_need_a_split(tmp_path):
