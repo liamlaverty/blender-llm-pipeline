@@ -96,6 +96,11 @@ with `"briefs": "all"` runs the Edinburgh set without re-running the top-level b
 top level never picks up a subdirectory's briefs. `score` reads it from the experiment's saved
 config. Check a set with `python -m research.briefs check research/briefs/edinburgh-briefs`.
 
+A run is **accepted** when it renders, is framed (coverage 5–90%, nothing clipped) and, if the brief
+has a plot, stays inside it (`checks.accepted`). An asset outside its plot is a rejected run,
+however good it looks: the search policy reverts from it, the selector never picks it, and the
+attempt log says so.
+
 Every loop uses all its iterations: it never stops early on an accepted run or on failures.
 Loops run in the order repetition → brief → variant, so a budget cap leaves the matrix even. Run
 the same command again to resume: finished loops are skipped, and interrupted or budget-capped

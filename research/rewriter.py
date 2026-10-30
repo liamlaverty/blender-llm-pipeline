@@ -28,11 +28,12 @@ import re
 import string
 
 from harness import contract
-from harness.loop import NO_CHANGE, StopLoop, default_accept
+from harness.loop import NO_CHANGE, StopLoop
 
 from research import REPO_ROOT, RESEARCH_DIR
 from research import briefs as briefs_module
 from research import feedback, images
+from research.checks import accepted
 from research.client import ModelClient
 from research.ledger import Ledger
 from research.scale import describe_scale
@@ -219,10 +220,10 @@ class Rewriter:
         """``(source, reverted_from)``; ``reverted_from`` is the accepted iteration reverted to, if any."""
         if self.mode == "A-prime":
             return self.seed, None
-        if self.search_policy == "revert_on_regression" and self.history and not default_accept(self.history[-1].result):
-            accepted = [item for item in self.history if default_accept(item.result)]
-            if accepted:
-                best = accepted[-1]
+        if self.search_policy == "revert_on_regression" and self.history and not accepted(self.history[-1].result, self.brief):
+            good = [item for item in self.history if accepted(item.result, self.brief)]
+            if good:
+                best = good[-1]
                 return _read(os.path.join(best.run_dir, "asset.py")), best
         return source, None
 
@@ -291,7 +292,8 @@ class Rewriter:
             else:
                 result_section = "\n<result iteration=\"{}\">\n{}\n</result>\n".format(
                     latest.index, feedback.describe_result(latest.result, self.brief))
-            log = [feedback.summary_line(item.index, item.result, self.plans.get(item.index)) for item in self.history]
+            log = [feedback.summary_line(item.index, item.result, self.plans.get(item.index), self.brief)
+                   for item in self.history]
             log_section = "\n<attempt_log>\n{}\n</attempt_log>\n".format("\n".join(log))
 
         instruction = ("Write an asset file that satisfies the brief." if first else

@@ -5,23 +5,23 @@ inflated by the winner's curse (plan §6). So the selector uses its own model se
 prompt (``select-system`` / ``select-turn``), and never sees judge output; the judge never sees
 selections.
 
-- Candidates: the loop's attempts (``research.attempts``) that ``default_accept`` accepts.
+- Candidates: the loop's attempts (``research.attempts``) that are accepted (``checks.accepted``):
+  rendered, framed, and inside the brief's plot.
 - None: the loop has no selection. One: it's selected without a call.
 - More than one: each candidate is scored on the rubric by the selector model. The most criteria
   passed wins, and a tie goes to the later run.
 """
 
-from harness.loop import default_accept
-
 from research import attempts as attempts_module
+from research.checks import accepted
 from research.judge import VisionModel
 from research.rewriter import load_prompt
 
 
-def candidates(history, seed_source, failed_iterations=()):
-    """The iterations the selector chooses between: attempts that render and frame acceptably."""
+def candidates(history, seed_source, brief, failed_iterations=()):
+    """The iterations the selector chooses between: accepted attempts (rendered, framed, inside the plot)."""
     return [item for item in attempts_module.attempts(history, seed_source, failed_iterations)
-            if default_accept(item.result)]
+            if accepted(item.result, brief)]
 
 
 def passed(scored):

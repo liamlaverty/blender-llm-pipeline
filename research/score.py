@@ -131,7 +131,7 @@ def score_experiment(experiment_dir, settings, judge=None, selector=None, only=N
             log("{}: not selected yet; run the select stage first".format(loop_key))
             continue
         if selection is None:
-            choices = candidates(history, seed_source, failed_iterations(rows, loop_key))
+            choices = candidates(history, seed_source, brief, failed_iterations(rows, loop_key))
             try:
                 selection = selector.select(loop_key, choices, brief, relative=_relative)
             except JudgeFailure as exc:

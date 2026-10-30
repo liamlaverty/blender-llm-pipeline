@@ -5,7 +5,11 @@ Each check returns a verdict in the judge's format, ``{criterion, verdict, evide
 verdict always wins over a judged one: the judge's rubric drops any criterion a check decides.
 """
 
-from research.briefs import stated_size
+import dataclasses
+
+from harness.loop import default_accept
+
+from research.briefs import footprint, stated_size
 
 # Floating-point slack, in metres, on every measured limit.
 TOLERANCE = 0.01
@@ -38,6 +42,19 @@ def plot_check(brief, result):
     evidence.append("lowest point z {:g} (limit ≥ 0)".format(min_z))
     inside = all(ok for *_, ok in checks) and above_ground
     return _verdict(criterion, "pass" if inside else "fail", "; ".join(evidence))
+
+
+def accepted(result, brief):
+    """Is this run accepted: rendered and framed (``default_accept``), and inside its brief's plot?
+
+    An asset outside its plot is a rejected run, however good it looks (owner, 30 Oct 2026). The
+    plot is the brief's ``Plot:`` line or a measurable "any part outside …" item; a brief with
+    neither is judged on framing alone.
+    """
+    if not default_accept(result):
+        return False
+    plot = footprint(brief)
+    return plot is None or plot_check(dataclasses.replace(brief, plot=plot), result)["verdict"] == "pass"
 
 
 def _compare(name, measured, stated):

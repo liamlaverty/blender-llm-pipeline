@@ -14,5 +14,8 @@ runs/
 # Experiment outputs (research/experiment.py): ledgers, transcripts, per-loop workspaces
 experiments/
 
+# Runs and experiments made with the assetkit retired on 30 Oct 2026, kept as a record
+assetkit-v1-results/
+
 # Calibration images (research/calibration/build_set.py); rebuilt from the runs the manifest names
 research/calibration/set/

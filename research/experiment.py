@@ -18,6 +18,7 @@ restarted from a fresh seed copy in a new retry slot. Only a cell's latest slot 
 """
 
 import argparse
+import functools
 import importlib
 import json
 import os
@@ -26,7 +27,7 @@ import sys
 from harness import loop as harness_loop
 from harness import settings
 
-from research import REPO_ROOT, config as config_module, layout
+from research import REPO_ROOT, checks, config as config_module, layout
 from research.ledger import Ledger
 
 # A loop that ended for one of these reasons didn't get its full budget, so it is run again.
@@ -149,6 +150,7 @@ def run_experiment(config, factory, experiments_root=None, runs_root=None, blend
             current.asset_path,
             config["iterations"],
             rewrite=factory(loop_config),
+            accept=functools.partial(checks.accepted, brief=brief),
             stop_on_accept=False,
             max_consecutive_failures=None,
             runs_root=current.runs_root,

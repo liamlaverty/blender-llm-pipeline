@@ -490,3 +490,51 @@ def test_feedback_reports_overall_size_against_the_brief(tmp_path):
     # The fake run measures 2 × 2 × 1 m; the water well brief says about 2 m across, 3 m tall.
     assert "- overall size against the brief: fail (widest 2 m against about 2 m (1×); " \
            "height 1 m against about 3 m (0.33×)" in turn
+
+
+# ---------------------------------------------------------------------------
+# An asset outside its plot is a rejected run (owner, 30 Oct 2026).
+# ---------------------------------------------------------------------------
+
+TILED_BRIEF = str(Path(REPO_ROOT) / "research" / "briefs" / "small-town-briefs" / "art_deco_house.md")
+
+
+def _outside_plot(iteration):
+    """``iteration`` with its asset reaching 0.5 m past the east edge of a 16 m plot, framing still fine."""
+    metrics = dict(iteration.result["metrics"], bounds=[[-8.0, -8.0, 0.0], [8.5, 8.0, 7.0]], bbox=[16.5, 16.0, 7.0])
+    return Iteration(iteration.index, iteration.run_dir, dict(iteration.result, metrics=metrics))
+
+
+def test_accepted_needs_the_plot_as_well_as_framing(tmp_path):
+    from research import briefs, checks
+    tiled = briefs.parse(TILED_BRIEF)
+    inside = _run(tmp_path, 1, GOOD)
+    assert checks.accepted(inside.result, tiled)
+    assert not checks.accepted(_outside_plot(inside).result, tiled)
+    assert not checks.accepted(_run(tmp_path, 2, GOOD, coverage=0.01).result, tiled)
+    no_plot = briefs.parse(BRIEF)
+    assert checks.accepted(_outside_plot(inside).result, no_plot), "without a plot, framing alone decides"
+
+
+def test_selector_candidates_leave_out_runs_outside_the_plot(tmp_path):
+    from research import briefs
+    from research.select import candidates
+    tiled = briefs.parse(TILED_BRIEF)
+    inside, outside = _run(tmp_path, 1, GOOD + "# one\n"), _outside_plot(_run(tmp_path, 2, GOOD + "# two\n"))
+    assert candidates([inside, outside], SEED.encode(), tiled) == [inside]
+
+
+def test_a_run_outside_its_plot_is_reverted_and_logged_as_rejected(tmp_path):
+    config = _config(tmp_path)
+    config["loop"]["brief_path"] = TILED_BRIEF
+    sdk = FakeSDK([message(source=GOOD)] * 3)
+    client = ModelClient(Ledger(config["loop"]["ledger_path"]), str(tmp_path), PRICES, sdk=sdk, sleep=lambda s: None)
+    rewrite = rewriter.make(config, client=client)
+    inside, outside = GOOD + "# inside version\n", GOOD + "# outside version\n"
+    rewrite(SEED, None)
+    rewrite(inside, _run(tmp_path, 1, inside))
+    rewrite(outside, _outside_plot(_run(tmp_path, 2, outside)))
+    turn = _turn(sdk.requests[2])
+    assert "# inside version" in turn and "# outside version" not in turn, "reverted to the run inside its plot"
+    assert "2: ok — rendered, not accepted: outside the plot" in turn
+    assert "0.5 m past the east edge" in turn

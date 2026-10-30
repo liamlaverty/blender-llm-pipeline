@@ -92,12 +92,17 @@ def plot_overflow(plot, bounds):
             for edge, by in edges if by > checks.TOLERANCE]
 
 
-def summary_line(index, result, plan=None):
+def summary_line(index, result, plan=None, brief=None):
     """One attempt-log line, e.g. ``3: build_error — AttributeError: … | plan: add a roof``."""
     status = result.get("status")
     metrics = result.get("metrics") or {}
     if status == "ok":
-        detail = "accepted" if default_accept(result) else "rendered, not accepted"
+        if not default_accept(result):
+            detail = "rendered, not accepted"
+        elif brief is not None and not checks.accepted(result, brief):
+            detail = "rendered, not accepted: outside the plot"
+        else:
+            detail = "accepted"
         detail += " (coverage {}{})".format(metrics.get("alpha_coverage"), ", clipped" if metrics.get("clipped") else "")
     else:
         last = (result.get("traceback") or "").strip().splitlines()
