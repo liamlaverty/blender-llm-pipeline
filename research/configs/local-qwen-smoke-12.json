@@ -1,0 +1,43 @@
+{
+  "id": "local-qwen-smoke-12",
+  "variants": [
+    "C",
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "wind_turbine",
+    "fire_station"
+  ],
+  "iterations": 3,
+  "budget_usd": 1.0,
+  "provider": {
+    "base_url": "http://127.0.0.1:1234",
+    "api_key": "lm-studio",
+    "timeout_s": 3600
+  },
+  "max_tokens": 8000,
+  "models": {
+    "rewriter": {
+      "model": "qwen/qwen3.8-27b",
+      "thinking": "disabled"
+    },
+    "critic": {
+      "model": "qwen/qwen3.8-27b",
+      "thinking": "disabled",
+      "max_tokens": 4000
+    }
+  },
+  "prompts": {
+    "rewriter": "v1",
+    "critic": "v1"
+  },
+  "prices": {
+    "qwen/qwen3.8-27b": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0,
+      "cache_write": 0
+    }
+  }
+}

@@ -61,6 +61,12 @@ def size_check(brief, result):
     if not bbox:
         return _verdict(criterion, "unsure", "no measured size: the run built nothing")
     widest, tallest = stated_size(brief.size)
+    # A set may measure height only: when the asset includes its own ground tile, the tile is the
+    # widest thing, and the plot check covers the width.
+    if "width" not in brief.measured_size:
+        widest = None
+    if "height" not in brief.measured_size:
+        tallest = None
     compared = [item for item in (_compare("widest", max(bbox[0], bbox[1]), widest),
                                   _compare("height", bbox[2], tallest)) if item]
     if not compared:

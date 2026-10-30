@@ -5,9 +5,16 @@ Modes, from the loop's variant:
 - **A-prime**: every attempt edits the seed and sees only the brief, never an earlier attempt;
 - **B**: harness feedback. It edits the source the search policy picks, and sees the previous
   run's status, traceback, metrics, plot check and framing hints, plus an attempt log.
+- **C**: B, plus the previous run's render: the four views and the small copy on mid-grey, after
+  the turn's text. Only the latest run's images are sent; earlier runs are in the attempt log as
+  text. If the previous run didn't render, no image is sent, and the turn says so.
+- **D**: C, plus the critic's notes on that render (``research/critic.py``), from a separate call
+  at the start of the iteration. The critic's notes go nowhere else.
 
 Each iteration is one stateless request. The system prompt (the asset rules, the two workspace
-examples, style and output contract) is byte-identical across calls, so it's cached.
+examples, style and output contract) is byte-identical across calls and modes, so it's cached;
+images and notes go in the per-iteration turn. A-prime and B send the turn as plain text, as
+before C and D existed.
 
 Before returning, the source is pre-checked on the host with the source guard and the AST-only
 static check. It is never imported or executed here; the container does that. A failure gets
@@ -25,13 +32,15 @@ from harness.loop import NO_CHANGE, StopLoop, default_accept
 
 from research import REPO_ROOT, RESEARCH_DIR
 from research import briefs as briefs_module
-from research import feedback
+from research import feedback, images
 from research.client import ModelClient
 from research.ledger import Ledger
+from research.scale import describe_scale
 
 PROMPTS_DIR = os.path.join(RESEARCH_DIR, "prompts")
 EXAMPLES = ("toon_house", "toon_cube")
-MODES = ("A-prime", "B")
+MODES = ("A-prime", "B", "C", "D")
+SEES_RENDER = ("C", "D")
 DEFAULT_MODEL = "claude-opus-5-5"
 DEFAULT_EFFORT = "high"
 MAX_TOKENS = 64000
@@ -158,9 +167,14 @@ class Rewriter:
         if self.model not in config["prices"]:
             raise ValueError("config.prices has no entry for {!r}; the budget cap needs it".format(self.model))
         self.max_tokens = config.get("max_tokens") or MAX_TOKENS
+        self.image_scale = settings.get("image_scale", 1.0)
         self.ledger = Ledger(loop["ledger_path"])
         self.client = client or ModelClient(self.ledger, loop["experiment_dir"], config["prices"],
                                             provider=config.get("provider"))
+        self.critic = None
+        if self.mode == "D":
+            from research.critic import Critic  # here, not at the top: critic imports judge, which imports this module
+            self.critic = Critic(config, self.ledger, loop["experiment_dir"], client=self.client)
         self.system = system_prompt(self.prompt_version)
         self.turn_template = load_prompt("rewriter-turn", self.prompt_version)
         self.history = []        # every Iteration the loop has shown us, in order
@@ -174,7 +188,11 @@ class Rewriter:
             self.history.append(previous)
         index = len(self.history) + 1
         to_edit, reverted_from = self._source_to_edit(source)
-        request = self._request(self._turn(to_edit, reverted_from))
+        view_section, view_blocks = self._render(index)
+        critic_section = self._critic_notes(index) if self.critic else ""
+        turn = self._turn(to_edit, reverted_from, view_section, critic_section)
+        content = [{"type": "text", "text": turn}] + view_blocks if self.mode in SEES_RENDER else turn
+        request = self._request(content)
         try:
             plan, new_source = self._ask(request, index, "rewriter")
         except RewriterFailure:
@@ -199,7 +217,51 @@ class Rewriter:
                 return _read(os.path.join(best.run_dir, "asset.py")), best
         return source, None
 
-    def _turn(self, to_edit, reverted_from):
+    def _shown_run(self):
+        """The run C and D show and critique: the latest one, or None before the first render."""
+        return self.history[-1] if self.mode in SEES_RENDER and self.history else None
+
+    def _render(self, index):
+        """``(view_section, image blocks)`` for the turn: the latest run's render in C and D, else nothing."""
+        latest = self._shown_run()
+        if latest is None:
+            return "", []
+        if latest.result.get("status") != "ok":
+            return ("\n<render iteration=\"{}\">\nIteration {} didn't render ({}), so there is no image this "
+                    "time.\n</render>\n".format(latest.index, latest.index, latest.result.get("status"))), []
+        blocks = images.view_blocks(latest.run_dir, self.image_scale, caption="Iteration {}. ".format(latest.index))
+        scale = describe_scale(latest.result) or ""
+        return ("\n<render iteration=\"{}\">\nThe images after this text are iteration {}'s render: four views "
+                "on mid-grey, then the looking-south view at a quarter of the size, as a player would see it. "
+                "{}\n</render>\n".format(latest.index, latest.index, scale)), blocks
+
+    def _critic_notes(self, index):
+        """D's critic section: notes on the latest render, from a separate call made now."""
+        latest = self._shown_run()
+        if latest is None:
+            return ""
+        if latest.result.get("status") != "ok":
+            return ("\n<critic_notes iteration=\"{}\">\nThe reviewer had nothing to look at: iteration {} "
+                    "didn't render.\n</critic_notes>\n".format(latest.index, latest.index))
+        from research.judge import JudgeFailure  # here, not at the top: judge imports this module
+        self._check_budget(index)
+        try:
+            critique = self.critic.critique(latest.run_dir, latest.result, self.brief, self.loop_key, iteration=index)
+        except JudgeFailure as exc:
+            self.ledger.event(self.loop_key, "critic_failed", iteration=index, error=str(exc)[:300])
+            return ("\n<critic_notes iteration=\"{}\">\nThe reviewer's notes are unavailable this time."
+                    "\n</critic_notes>\n".format(latest.index))
+        self.ledger.event(self.loop_key, "critic_notes", iteration=index, notes=critique["notes"],
+                          model=critique["model"], prompt_version=critique["prompt_version"])
+        body = "A reviewer looked at iteration {}'s render against the brief".format(latest.index)
+        if critique["notes"]:
+            body += ". Their notes, most important first:\n" + "\n".join(
+                "{}. {}".format(number, note) for number, note in enumerate(critique["notes"], 1))
+        else:
+            body += " and found nothing to change."
+        return "\n<critic_notes iteration=\"{}\">\n{}\n</critic_notes>\n".format(latest.index, body)
+
+    def _turn(self, to_edit, reverted_from, view_section="", critic_section=""):
         first = self.mode == "A-prime" or not self.history
         if first:
             note = "A neutral starting file: one grey box. Replace whatever you need to."
@@ -229,9 +291,9 @@ class Rewriter:
         return self.turn_template.substitute(
             brief=self.brief.markdown().rstrip(), file_note=note, source=to_edit.rstrip(),
             result_section=result_section, rejected_section=rejected_section, log_section=log_section,
-            instruction=instruction)
+            view_section=view_section, critic_section=critic_section, instruction=instruction)
 
-    def _request(self, turn):
+    def _request(self, content):
         output_config = {}
         if self.structured:
             output_config["format"] = {"type": "json_schema", "schema": OUTPUT_SCHEMA}
@@ -241,7 +303,7 @@ class Rewriter:
             "model": self.model,
             "max_tokens": self.max_tokens,
             "system": [{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
-            "messages": [{"role": "user", "content": turn}],
+            "messages": [{"role": "user", "content": content}],
             "thinking": ({"type": "adaptive", "display": "summarized"} if self.thinking == "adaptive"
                          else {"type": "disabled"}),
             "betas": [FALLBACK_BETA],
@@ -290,7 +352,7 @@ class Rewriter:
                 brief=self.brief.markdown().rstrip(),
                 file_note="The file you just returned. It failed the pre-check before rendering.",
                 source=source.rstrip(), result_section="\n<precheck_error>\n{}\n</precheck_error>\n".format(problem),
-                rejected_section="", log_section="",
+                rejected_section="", log_section="", view_section="", critic_section="",
                 instruction="Fix the pre-check error without changing anything else. Return the complete file.")
             try:
                 _, fixed = self._ask(self._request(turn), index, "repair")

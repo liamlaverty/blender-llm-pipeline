@@ -9,7 +9,7 @@ ${file_note}
 ${source}
 ```
 </file_to_edit>
-${result_section}${rejected_section}${log_section}
+${result_section}${rejected_section}${log_section}${view_section}${critic_section}
 <instruction>
 ${instruction}
 </instruction>

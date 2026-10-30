@@ -104,3 +104,13 @@ def test_only_stated_dimensions_are_checked():
     assert verdict["verdict"] == "pass" and "widest" not in verdict["evidence"]
     assert checks.size_check(_sized("small"), _bbox(1, 1, 1))["verdict"] == "unsure"
     assert checks.size_check(mast, {"metrics": None})["verdict"] == "unsure"
+
+
+def test_size_check_can_measure_height_only():
+    import dataclasses
+    tiled = dataclasses.replace(_sized("a 24 m × 24 m ground tile; the station about 12 m wide, 8 m tall."),
+                                measured_size=("height",))
+    verdict = checks.size_check(tiled, _bbox(24, 24, 8.2))
+    assert verdict["verdict"] == "pass" and "widest" not in verdict["evidence"]
+    assert checks.size_check(tiled, _bbox(24, 24, 30))["verdict"] == "fail"
+

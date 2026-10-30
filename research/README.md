@@ -20,7 +20,7 @@ library. **Nothing under `scripts/` imports this package**, so the harness stays
 | `attempts.py` | Which runs count as attempts (not the seed, not a `NO_CHANGE` re-render) |
 | `ledger.py` | The append-only `ledger.jsonl`: every model call, its cost, and loop events |
 | `experiment.py` | Runs the matrix of loops, with a budget cap; resumable |
-| `rewriter.py` | The Claude rewriter: `make(config)` returns `rewrite(source, previous)` for variants A-prime and B |
+| `rewriter.py` | The Claude rewriter: `make(config)` returns `rewrite(source, previous)` for variants A-prime, B, C and D |
 | `client.py` | The only module that calls the API: streaming, retries, the ledger and transcripts |
 | `feedback.py` | What variant B is told about a run: result, framing hints, plot check, attempt log |
 | `checks.py` | Programmatic checks: `plot_check` and `size_check` |
@@ -28,6 +28,7 @@ library. **Nothing under `scripts/` imports this package**, so the harness stays
 | `scale.py` | The scale paragraph: the measured size, in words, for judges and labellers |
 | `images.py` | The views on mid-grey, labelled, plus the quarter-size copy, as image blocks |
 | `judge.py` | The judge: absolute (per criterion) and pairwise, from the images alone |
+| `critic.py` | Variant D's critic: up to 5 notes on the previous render, for the rewriter only; `check` runs its sanity check |
 | `select.py` | The selector: picks one run per loop, with its own model and prompt |
 | `score.py` | Selects and scores an experiment's finished loops after the fact |
 | `rerender.py` | Re-renders runs cut by the old fixed-distance camera, for scoring; originals untouched |
@@ -140,6 +141,30 @@ See `configs/local-qwen-*.json` and `configs/judging/local-gemma.json`. Load **o
 time**: two 27B models at once crashed a 48 GB Mac. So the calibration report's `--selector` pass
 and `research.score --stage select` run with the selector's model loaded, and everything else with
 the judge's.
+
+## Variants C and D
+
+- **C** is B plus the previous run's render: the four views and the small copy on mid-grey,
+  sent after the turn's text, with the scale paragraph. Only the latest run's images are sent.
+  When the previous run didn't render, the turn says so and sends no image.
+- **D** is C plus a critic call at the start of each iteration, on that render: the brief, the
+  images and the scale paragraph only, answered with at most 5 notes on what to change, most
+  important first, and no score. The notes go into the rewriter's turn, a `critic_notes` ledger
+  event and the transcripts. **They never reach selection or scoring** (a test checks that
+  `select.py`, `judge.py`, `score.py` and the calibration report never read them).
+
+The system prompt is byte-identical across all four variants. A-prime and B still send their turn
+as plain text. The critic is `models.critic` (default `claude-sonnet-5-5`), with `prompts.critic`
+(default `v1`) and an optional `max_tokens` and `image_scale`; locally, use the rewriter's own
+model, so only one model is loaded. Its sanity check on the calibration set:
+
+```sh
+python -m research.critic check research/configs/local-qwen-smoke-12.json
+```
+
+It writes `experiments/critic-check-<id>-<version>/report.md`: every render a person labelled as
+failing something, with the critic's notes, for a spot-check that the top note names one of the
+failures on at least 70% of them.
 
 ## Judging
 

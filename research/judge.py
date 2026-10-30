@@ -144,17 +144,21 @@ def measured_verdicts(criteria, result, brief):
 
 
 class VisionModel:
-    """One model role (judge or selector) from a judging config: builds image requests and asks them."""
+    """One model role (judge, selector or critic) from a config: builds image requests and asks them.
 
-    def __init__(self, settings, role, ledger, experiment_dir, client=None):
+    ``settings`` is a judging config, or an experiment config for the critic: both hold
+    ``models``, ``prompts``, ``prices`` and ``provider``.
+    """
+
+    def __init__(self, settings, role, ledger, experiment_dir, client=None, default_model=DEFAULT_MODEL):
         model = settings["models"].get(role, {})
         self.role = role
-        self.model = model.get("model", DEFAULT_MODEL)
+        self.model = model.get("model", default_model)
         self.thinking = model.get("thinking", "adaptive")
         self.effort = model.get("effort", DEFAULT_EFFORT)
         self.max_tokens = model.get("max_tokens", MAX_TOKENS)
         self.image_scale = model.get("image_scale", 1.0)
-        self.prompt_version = settings.get("prompts", {}).get(role, "v1")
+        self.prompt_version = (settings.get("prompts") or {}).get(role, "v1")
         provider = settings.get("provider") or {}
         # Claude's structured output guarantees the JSON; a local server may not support it.
         self.structured = model.get("structured", "base_url" not in provider)
@@ -179,14 +183,14 @@ class VisionModel:
             request["output_config"] = output_config
         return request
 
-    def ask(self, request, parse, loop_key, run_dir):
+    def ask(self, request, parse, loop_key, run_dir, iteration=None):
         """``(parsed, transcripts, errors)``: asks up to ATTEMPTS times until ``parse`` accepts a reply.
 
         Raises JudgeFailure when no attempt gives a usable reply. API errors propagate.
         """
         transcripts, errors = [], []
         for _ in range(ATTEMPTS):
-            call = self.client.call(request, role=self.role, loop=loop_key, run_dir=str(run_dir),
+            call = self.client.call(request, role=self.role, loop=loop_key, iteration=iteration, run_dir=str(run_dir),
                                     outcome_on_failure="judge_failure")
             transcripts.append(call.transcript)
             if call.failed:

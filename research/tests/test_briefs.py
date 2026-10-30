@@ -287,3 +287,55 @@ def test_check_warns_about_plot_limits_in_must_not_include(tmp_path):
     out = io.StringIO()
     assert briefs.check([_write(tmp_path, "well.md", text)], out=out) == 0
     assert "warning  well.md: 'any part outside the 16 m × 16 m plot': plot limits belong in a `Plot:` line" in out.getvalue()
+
+
+# -- brief sets with rules (_set.json) ------------------------------------------------------------
+
+TILED = VALID.replace("Size: about 2 m across, 3 m tall.\n",
+                      "Size: a 16 m × 16 m ground tile; the well about 2 m across, 3 m tall.\nPlot: 16 m × 16 m\n")
+
+
+def _set_rules(directory, **rules):
+    (Path(directory) / briefs.SET_FILE).write_text(json.dumps(rules))
+
+
+def test_a_tile_limit_in_must_not_include_is_measurable():
+    assert briefs.plot_from_item("any part outside the 16 m × 16 m tile") == (16.0, 16.0)
+
+
+def test_set_rules_apply_to_every_brief_in_the_set(tmp_path):
+    _set_rules(tmp_path, tile_m=8, max_height_m=20, measured_size=["height"])
+    brief = briefs.parse(_write(tmp_path, "well.md", TILED))
+    assert brief.measured_size == ("height",) and briefs.footprint(brief) == (16.0, 16.0)
+    (tmp_path / "other").mkdir()
+    outside = briefs.parse(_write(tmp_path / "other", "well.md", TILED))
+    assert outside.measured_size == ("width", "height"), "briefs outside the set are unchanged"
+
+
+@pytest.mark.parametrize("change, message", [
+    (("Plot: 16 m × 16 m\n", ""), "Plot: missing"),
+    (("Plot: 16 m × 16 m", "Plot: 16 m × 24 m"), "isn't a square"),
+    (("Plot: 16 m × 16 m", "Plot: 12 m × 12 m"), "isn't a square of whole 8 m tiles"),
+    (("3 m tall", "30 m tall"), "30 m tall is over this set's 20 m"),
+])
+def test_set_rules_are_errors(tmp_path, change, message):
+    _set_rules(tmp_path, tile_m=8, max_height_m=20)
+    with pytest.raises(briefs.BriefError, match=message):
+        briefs.parse(_write(tmp_path, "well.md", TILED.replace(*change)))
+
+
+def test_unknown_set_rules_are_refused(tmp_path):
+    _set_rules(tmp_path, tile_size=8)
+    with pytest.raises(ValueError, match="unknown rule"):
+        briefs.parse(_write(tmp_path, "well.md", TILED))
+
+
+def test_check_reports_footprints_and_can_skip_tier_balance(tmp_path):
+    _set_rules(tmp_path, tile_m=8, tier_balance=False)
+    text = TILED.replace("- ground plane larger than 4 m", "- any part outside the 16 m × 16 m tile")
+    out = io.StringIO()
+    assert briefs.check([_write(tmp_path, "well.md", text)], out=out) == 0
+    report = out.getvalue()
+    assert "Footprints in tiles: 2 × 2: 1" in report
+    assert "tier" not in report.split("\n", 1)[1], "no tier-balance warnings"
+    assert "plot limits belong" not in report, "an item repeating the Plot: line isn't warned about"

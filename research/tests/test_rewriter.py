@@ -8,11 +8,12 @@ import types
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from harness import loop as harness_loop
 from harness.loop import NO_CHANGE, Iteration, StopLoop
 
-from research import REPO_ROOT, SEED_PATH, config as config_module, experiment, rewriter
+from research import REPO_ROOT, SEED_PATH, config as config_module, experiment, images, rewriter
 from research.client import ClientError, ModelClient
 from research.ledger import Ledger, failed_iterations
 from research.tests.fakes import APIStatusError, FakeSDK, message
@@ -56,18 +57,30 @@ def _rewriter(tmp_path, script, variant="B", **changes):
 
 
 def _run(tmp_path, index, source, status="ok", coverage=0.4, traceback=None):
-    """A fake finished run directory holding ``source`` and a result."""
+    """A fake finished run directory holding ``source``, a result and, if it rendered, four views."""
     run_dir = tmp_path / "runs" / "run-{}".format(index)
     run_dir.mkdir(parents=True)
     (run_dir / "asset.py").write_text(source)
     metrics = None if status != "ok" else {
         "alpha_coverage": coverage, "clipped": False, "object_count": 1, "polygon_count": 6,
         "bbox": [2.0, 2.0, 1.0], "bounds": [[-1.0, -1.0, 0.0], [1.0, 1.0, 1.0]]}
-    return Iteration(index, str(run_dir), {"status": status, "metrics": metrics, "traceback": traceback})
+    if status == "ok":
+        for direction in images.DIRECTIONS:
+            (run_dir / "looking-{}".format(direction)).mkdir()
+            Image.new("RGBA", (8, 8), (200, 40 * index, 0, 255)).save(run_dir / "looking-{}".format(direction) / "dimetric.png")
+    return Iteration(index, str(run_dir), {"status": status, "metrics": metrics, "traceback": traceback,
+                                           "config": {"ortho_scale": 3.3}})
 
 
 def _turn(request):
-    return request["messages"][0]["content"]
+    """The turn's text: the whole content for A-prime and B, the first block for C and D."""
+    content = request["messages"][0]["content"]
+    return content if isinstance(content, str) else content[0]["text"]
+
+
+def _images(request):
+    content = request["messages"][0]["content"]
+    return [] if isinstance(content, str) else [block for block in content if block["type"] == "image"]
 
 
 # ---------------------------------------------------------------------------
@@ -184,9 +197,97 @@ def test_always_latest_edits_the_broken_file(tmp_path):
     assert "# broken version" in turn and "<rejected_attempt" not in turn
 
 
+NOTES = ["The roof is missing: add a pitched red roof.", "The bucket is too thin to see: make it chunkier."]
+CRITIC_PRICES = dict(PRICES, **{"claude-sonnet-5-5": PRICES["claude-opus-5-5"]})
+
+
+def _critic_reply(notes=NOTES):
+    return message(text=json.dumps({"notes": notes}), model="claude-sonnet-5-5")
+
+
+def _modes(tmp_path, previous_status="ok"):
+    """``{mode: second request}`` for every mode, each after the same first run."""
+    seen = {}
+    for mode in ("A-prime", "B", "C", "D"):
+        root = tmp_path / mode
+        script = [message(source=GOOD)] + ([_critic_reply()] if mode == "D" and previous_status == "ok" else []) + [
+            message(source=GOOD)]
+        rewrite, sdk = _rewriter(root, script, variant=mode, prices=CRITIC_PRICES)
+        rewrite(SEED, None)
+        rewrite(GOOD, _run(root, 1, GOOD, status=previous_status, traceback=None if previous_status == "ok" else "Boom"))
+        seen[mode] = sdk.requests
+    return seen
+
+
+def test_c_sees_the_render_and_d_also_gets_the_critics_notes(tmp_path):
+    seen = _modes(tmp_path)
+    second = {mode: requests[-1] for mode, requests in seen.items()}
+    assert not _images(second["B"]) and isinstance(second["B"]["messages"][0]["content"], str)
+    assert len(_images(second["C"])) == 5 and len(_images(second["D"])) == 5  # four views and the small copy
+    assert '<render iteration="1">' in _turn(second["C"]) and "measured size is 2 m" in _turn(second["C"])
+    assert "<render" not in _turn(second["B"])
+    assert "<critic_notes" not in _turn(second["C"]) and "<critic_notes" not in _turn(second["B"])
+    assert "1. The roof is missing: add a pitched red roof." in _turn(second["D"])
+    first = {mode: requests[0] for mode, requests in seen.items()}
+    assert not any(_images(request) or "<render" in _turn(request) for request in first.values())
+    systems = {request["system"][0]["text"] for requests in seen.values() for request in requests
+               if request["model"] == "claude-opus-5-5"}
+    assert len(systems) == 1, "the rewriter's system prompt is byte-identical across all modes"
+
+
+def test_d_calls_the_critic_on_the_previous_render_and_records_it(tmp_path):
+    seen = _modes(tmp_path)
+    critic_request = seen["D"][1]
+    assert critic_request["model"] == "claude-sonnet-5-5" and len(_images(critic_request)) == 5
+    assert "At most 5 notes" in critic_request["system"][0]["text"]
+    rows = Ledger(tmp_path / "D" / "ledger.jsonl").rows()
+    (critic_row,) = [row for row in rows if row["role"] == "critic"]
+    assert critic_row["iteration"] == 2 and critic_row["outcome"] == "ok"
+    assert (tmp_path / "D" / critic_row["transcript"]).exists()
+    (event,) = [row for row in rows if row["event"] == "critic_notes"]
+    assert event["detail"]["notes"] == NOTES
+
+
+def test_c_and_d_say_when_the_previous_run_did_not_render(tmp_path):
+    seen = _modes(tmp_path, previous_status="build_error")
+    for mode in ("C", "D"):
+        turn = _turn(seen[mode][-1])
+        assert not _images(seen[mode][-1])
+        assert "Iteration 1 didn't render (build_error), so there is no image this time." in turn
+    assert len(seen["D"]) == 2, "no critic call without a render"
+    assert "The reviewer had nothing to look at" in _turn(seen["D"][-1])
+
+
+def test_a_failed_critic_leaves_the_rewriter_running(tmp_path):
+    garbled = message(text="no notes here", model="claude-sonnet-5-5")
+    rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD), garbled, garbled, message(source=GOOD)],
+                             variant="D", prices=CRITIC_PRICES)
+    rewrite(SEED, None)
+    assert rewrite(GOOD, _run(tmp_path, 1, GOOD)) == GOOD
+    assert "The reviewer's notes are unavailable this time." in _turn(sdk.requests[-1])
+    assert [row["event"] for row in Ledger(tmp_path / "ledger.jsonl").rows() if row["event"] == "critic_failed"]
+
+
+def test_critic_output_never_reaches_selection_or_scoring():
+    import ast
+    import os
+    for name in ("select.py", "judge.py", "score.py", os.path.join("calibration", "report.py")):
+        tree = ast.parse(open(os.path.join(REPO_ROOT, "research", name), encoding="utf-8").read())
+        imported = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
+        imported |= {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+        assert "research.critic" not in imported, name
+        docstrings = {id(node.body[0].value) for node in ast.walk(tree)
+                      if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef)) and ast.get_docstring(node)}
+        strings = [node.value for node in ast.walk(tree) if isinstance(node, ast.Constant)
+                   and isinstance(node.value, str) and id(node) not in docstrings]
+        assert not [text for text in strings if "critic" in text], name  # no critic event, role or transcript read
+
+
 def test_unimplemented_variants_are_refused(tmp_path):
+    config = _config(tmp_path)
+    config["loop"]["variant"] = "E"
     with pytest.raises(ValueError, match="not implemented yet"):
-        _rewriter(tmp_path, [], variant="C")
+        rewriter.make(config, client=object())
 
 
 def test_missing_price_is_refused(tmp_path):
