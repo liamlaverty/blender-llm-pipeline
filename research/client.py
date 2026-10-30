@@ -12,7 +12,8 @@ Model results and infrastructure errors are kept apart:
 
 The SDK's own retries are turned off so every retry is visible and counted. Every call, failed or
 not, is written to the ledger before the caller sees its result. The API key comes from
-``ANTHROPIC_API_KEY`` in the host environment and is never written anywhere.
+``ANTHROPIC_API_KEY`` in the host environment and is never written anywhere. Transcripts keep each
+image's SHA-256 and size, not its data.
 """
 
 import dataclasses
@@ -23,6 +24,7 @@ import time
 
 from harness.loop import StopLoop
 
+from research.images import redact
 from research.ledger import cost_usd
 
 TRANSIENT_STATUSES = {408, 409, 429}
@@ -205,7 +207,7 @@ class ModelClient:
             path = os.path.join(directory, "{}-{}.json".format(stem, counter))
         with open(path, "w", encoding="utf-8") as handle:
             json.dump({
-                "request": request,
+                "request": redact(request),
                 "response": {
                     "model": getattr(message, "model", None),
                     "stop_reason": message.stop_reason,

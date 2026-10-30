@@ -22,9 +22,17 @@ library. **Nothing under `scripts/` imports this package**, so the harness stays
 | `rewriter.py` | The Claude rewriter: `make(config)` returns `rewrite(source, previous)` for variants A-prime and B |
 | `client.py` | The only module that calls the API: streaming, retries, the ledger and transcripts |
 | `feedback.py` | What variant B is told about a run: result, framing hints, plot check, attempt log |
-| `checks.py` | Programmatic checks, such as `plot_check` |
+| `checks.py` | Programmatic checks: `plot_check` and `size_check` |
+| `rubric.py` | The criteria a render is judged on, per brief: the one definition |
+| `scale.py` | The scale paragraph: the measured size, in words, for judges and labellers |
+| `images.py` | The views on mid-grey, labelled, plus the quarter-size copy, as image blocks |
+| `judge.py` | The judge: absolute (per criterion) and pairwise, from the images alone |
+| `select.py` | The selector: picks one run per loop, with its own model and prompt |
+| `score.py` | Selects and scores an experiment's finished loops after the fact |
+| `calibration/` | The human-labelled calibration set, its labelling page, and the agreement report |
 | `prompts/` | Versioned prompt templates (`<name>.<version>.md`) |
 | `configs/` | Versioned experiment configs, such as the staged smoke tests |
+| `configs/judging/` | Judging configs: which model judges and selects, with which prompts |
 | `tests/` | Research tests. No network calls |
 
 Outputs are git-ignored:
@@ -108,6 +116,42 @@ Then look at `experiments/smoke-1-call/`: `ledger.jsonl` (cost, stop reason, cac
 `transcripts/` (the exact prompt and response), and the run under `runs/smoke-1-call/`. Each cap
 is checked before every call and after every iteration, so the most a cap can be overshot by is one
 call (at most about $1.30 at `max_tokens` 64k).
+
+## Local models
+
+An experiment or judging config can point at an Anthropic-compatible local server (LM Studio)
+instead of the Claude API, at no cost:
+
+- `provider`: `{"base_url": "http://127.0.0.1:1234", "api_key": "lm-studio", "timeout_s": 3600}`;
+- prices of zero for the local model;
+- for the rewriter: `max_tokens` (e.g. 8000), `"thinking": "disabled"` in `models.rewriter`, and
+  prompt `local-v1`, which asks for a plan line and one python block instead of JSON.
+
+See `configs/local-qwen-*.json` and `configs/judging/local-gemma.json`. Load **one model at a
+time**: two 27B models at once crashed a 48 GB Mac. So the calibration report's `--selector` pass
+and `research.score --stage select` run with the selector's model loaded, and everything else with
+the judge's.
+
+## Judging
+
+The judge sees the brief, the images and the scale paragraph, never the source or the metrics.
+Measured checks decide what they can first: a run that built nothing, framing when the harness
+rejects the render, and plot limits.
+
+```sh
+# Agreement with the human labels (research/calibration/README.md), reusing saved judgements
+python -m research.calibration.report --config research/configs/judging/local-gemma.json
+# … plus the position-bias test and the selector's agreement
+python -m research.calibration.report --config research/configs/judging/local-gemma.json --pairwise --selector
+# Select and score an experiment's finished loops; resumable. One stage per loaded model:
+python -m research.score experiments/<id> --config research/configs/judging/local-gemma.json --stage select
+python -m research.score experiments/<id> --config research/configs/judging/local-gemma.json --stage judge
+```
+
+The report goes to `experiments/calibration-<config id>-<prompt version>/report.md`. Scoring writes
+`experiments/<id>/selections.jsonl` (with the selector's calls under `selection/`) and
+`experiments/<id>/judgements/` (`absolute.jsonl`, `pairwise.jsonl`, the judge's ledger and
+transcripts). Transcripts keep each image's SHA-256, not the image.
 
 ## Running the tests
 

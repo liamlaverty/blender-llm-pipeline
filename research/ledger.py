@@ -10,7 +10,7 @@ import json
 import os
 
 ROLES = ("rewriter", "repair", "critic", "selector", "judge", "event")
-OUTCOMES = ("ok", "rewriter_failure", "infra_error", "client_error")
+OUTCOMES = ("ok", "rewriter_failure", "judge_failure", "infra_error", "client_error")
 
 FIELDS = (
     "time",
