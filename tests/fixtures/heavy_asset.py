@@ -9,4 +9,4 @@ PALETTE = {
 
 def build(palette):
     for i in range(500):
-        add_sphere("Ball", ((i % 25) * 0.5, (i // 25) * 0.5, 0.25), 0.22, palette["Body"])
+        add_sphere("Ball", ((i % 25) * 0.5, (i // 25) * 0.5, 0.25), 0.22, palette["Body"], segments=32, rings=16)

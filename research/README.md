@@ -135,7 +135,12 @@ instead of the Claude API, at no cost:
 - `provider`: `{"base_url": "http://127.0.0.1:1234", "api_key": "lm-studio", "timeout_s": 3600}`;
 - prices of zero for the local model;
 - for the rewriter: `max_tokens` (e.g. 8000), `"thinking": "disabled"` in `models.rewriter`, and
-  prompt `local-v1`, which asks for a plan line and one python block instead of JSON.
+  prompt `local-v2`, which asks for a plan line and one python block instead of JSON.
+
+Rewriter prompts `v1` and `local-v1` were retired with the assetkit additions (30 Oct 2026): they
+describe the old API, so the rewriter refuses them. Use `v2` or `local-v2` under a new experiment
+id. Runs made before then may not re-render (`research.rerender`), because their `asset.py` uses
+names or arguments that `assetkit` no longer has; their saved images still score as before.
 
 See `configs/local-qwen-*.json` and `configs/judging/local-gemma.json`. Load **one model at a
 time**: two 27B models at once crashed a 48 GB Mac. So the calibration report's `--selector` pass

@@ -35,6 +35,7 @@ CONFIG_SCHEMA = {
 CONFIG_DEFAULTS = {key: default for key, (default, _lo, _hi) in CONFIG_SCHEMA.items()}
 
 ALLOWED_IMPORT = "assetkit"
+_ASSETKIT_INIT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assetkit", "__init__.py")
 
 # Names an asset file may not mention at all, with the reason given in the error message.
 _BANNED_NAMES = {
@@ -61,6 +62,29 @@ def _is_dunder(name):
     return len(name) > 4 and name.startswith("__") and name.endswith("__")
 
 
+def assetkit_names():
+    """``assetkit.__all__``, read from its source without importing it (it needs ``bpy``)."""
+    with open(_ASSETKIT_INIT, encoding="utf-8") as handle:
+        tree = ast.parse(handle.read())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
+            return frozenset(ast.literal_eval(node.value))
+    raise RuntimeError("assetkit/__init__.py has no __all__")
+
+
+def _bound_names(tree):
+    """Every name the file binds itself: functions, classes, arguments, assignments, loop targets."""
+    bound = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bound.add(node.name)
+        elif isinstance(node, ast.arg):
+            bound.add(node.arg)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            bound.add(node.id)
+    return bound
+
+
 def check_source(source, filename="asset.py"):
     """Reject asset source that imports or calls what asset files may not, before it runs.
 
@@ -72,6 +96,8 @@ def check_source(source, filename="asset.py"):
         raise ContractError("Line {}: syntax error: {}.".format(exc.lineno, exc.msg)) from exc
 
     problems = []
+    available = assetkit_names()
+    imported = set()
 
     def reject(node, message):
         problems.append((node.lineno, "Line {}: {}".format(node.lineno, message)))
@@ -92,6 +118,18 @@ def check_source(source, filename="asset.py"):
                     "`from {} import …` is not permitted; asset files may only import from "
                     "`{}`.".format(module, ALLOWED_IMPORT),
                 )
+                continue
+            for alias in node.names:
+                if alias.name == "*":
+                    reject(node, "`from {} import *` is not permitted; import the names you use.".format(ALLOWED_IMPORT))
+                    continue
+                if alias.name in available:
+                    imported.add(alias.asname or alias.name)
+                    continue
+                close = difflib.get_close_matches(alias.name, available, n=1)
+                reject(node, "`{}` is not in `assetkit`.{} Available: {}.".format(
+                    alias.name, " Did you mean `{}`?".format(close[0]) if close else "",
+                    ", ".join(sorted(available))))
         elif isinstance(node, ast.Name):
             if node.id in _BANNED_NAMES:
                 reject(
@@ -117,6 +155,18 @@ def check_source(source, filename="asset.py"):
         ):
             reject(node, "`{}(…, {!r})` is not permitted; asset files may not reach into Python "
                          "internals.".format(node.func.id, node.args[1].value))
+
+    # An assetkit name used without importing it fails only inside Blender, after the render
+    # starts; catch it here, once per name, at its first use.
+    bound = _bound_names(tree) | imported
+    missing = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in available \
+                and node.id not in bound:
+            if node.id not in missing or node.lineno < missing[node.id].lineno:
+                missing[node.id] = node
+    for name, node in missing.items():
+        reject(node, "`{0}` is used but not imported; add it to `from {1} import …`.".format(name, ALLOWED_IMPORT))
 
     if problems:
         raise ContractError("\n".join(message for _, message in sorted(problems)))

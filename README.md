@@ -104,7 +104,9 @@ python scripts/harness/runner.py --asset workspace/toon_house.py --azimuth-offse
 
 An asset file is one Python module: a docstring, `from assetkit import …`, an optional `CONFIG`,
 a `PALETTE` and a `build(palette)` function. **The rules are in
-[docs/asset-rules.md](docs/asset-rules.md)**, with the `assetkit` API and an example. They are
+[docs/asset-rules.md](docs/asset-rules.md)**, with the `assetkit` API and an example. Its
+`assetkit` reference is generated from the docstrings: after changing `assetkit`, run
+`python tools/gen_asset_rules.py --write docs/asset-rules.md`. They are
 the whole contract, written so they can be pasted into a prompt as they are. The harness enforces
 every one, and reports a violation in the run's `result.json` with its line number.
 
@@ -270,7 +272,9 @@ materials fall back to grey.
 ```
 workspace/            asset files: CONFIG, PALETTE, build(palette). The only files meant to be rewritten
 scripts/
-  assetkit/           the only API an asset file may import
+  assetkit/           the only API an asset file may import (angles in degrees)
+    __init__.py       the shapes, copies and layout helpers; bpy is imported inside functions only
+    _meshgen.py       pure-Python mesh generators behind them, tested on the host
   harness/            loads, validates and renders any asset file
     loop.py           the rewrite → render → inspect loop, stop conditions, publishing
     runner.py         host-side launcher: allocates a run dir, runs Blender, captures blender.log
@@ -284,7 +288,6 @@ scripts/
   common/             render internals behind the harness and assetkit
     camera.py         PROJECTIONS, CARDINAL_VIEWS, add_camera, aim_camera
     cli.py            script_argv (handles the "--" split)
-    geometry.py       add_box, make_mesh, mesh_from_polygons, duplicate, set_face_materials, primitives
     imaging.py        load_pixels, stitch_grid (numpy, via Blender image datablocks)
     materials.py      make_toon_material
     paths.py          REPO_ROOT, ASSETS_DIR, RUNS_DIR
@@ -292,6 +295,8 @@ scripts/
     scene.py          clear_scene, add_lights, set_ambient
   blender-docker      runs Blender in the pinned container (see Running in Docker)
 docker/blender/       Dockerfile for that container
+tools/
+  gen_asset_rules.py  writes the assetkit reference in docs/asset-rules.md from the docstrings (--check)
 tests/                pytest suite, fixtures and per-environment visual baselines
 runs/                 one directory per render (git-ignored)
 ```
@@ -325,7 +330,10 @@ The suite renders every `workspace/` asset through the harness at `--samples 8` 
 directories, so `assets/` and `runs/` are never touched. It asserts each asset exits cleanly, writes
 four cardinal PNGs plus its contact sheet and `.blend`, and leaves no `.blend1` behind. It also
 covers:
-- the contract and the `assetkit` surface
+- the contract and the `assetkit` surface: every `_meshgen` shape closed and outward-facing, the
+  reference in `docs/asset-rules.md` current (`python tools/gen_asset_rules.py --check
+  docs/asset-rules.md`), and every `assetkit` function run inside Blender
+  (`tests/blender_smoke_assetkit.py`)
 - run directories: naming, immutability, `result.json` and metrics
 - how broken assets are recorded, using the fixtures in `tests/fixtures/`
 - the loop: stop conditions, timeouts, the final re-render and publishing

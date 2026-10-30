@@ -82,11 +82,34 @@ def test_guard_reports_syntax_errors_with_line():
 
 def test_guard_allows_assetkit_imports_and_plain_code():
     check_source(
-        "from assetkit import add_box, radians\n"
+        "from assetkit import add_box, place_on as rest\n"
         "__doc__\n"
         "def build(palette):\n"
         "    for i in range(3):\n"
-        "        add_box('B', (i, 0, 0), (1, 1, 1), palette['Body'], rotation_z=radians(45))\n"
+        "        rest(add_box('B', (i, 0, 0), (1, 1, 1), palette['Body'], rotation_z=45))\n"
+    )
+
+
+@pytest.mark.parametrize("source, words", [
+    ("from assetkit import add_bx", "`add_bx` is not in `assetkit`. Did you mean `add_box`?"),
+    ("from assetkit import radians", "`radians` is not in `assetkit`"),
+    ("from assetkit import *", "`from assetkit import *` is not permitted"),
+    ("from assetkit import add_box\ndef build(palette):\n    duplicate(add_box('B', (0, 0, 0), (1, 1, 1), palette['B']), (1, 0, 0))",
+     "`duplicate` is used but not imported"),
+])
+def test_guard_checks_assetkit_names(source, words):
+    message = _rejection(source + "\n")
+    assert words in message and message.count("\n") == 0
+
+
+def test_a_local_name_matching_assetkit_is_not_flagged():
+    check_source(
+        "from assetkit import add_box\n"
+        "def bounds(x):\n"
+        "    return x\n"
+        "def build(palette):\n"
+        "    group = [add_box('B', (0, 0, 0), (1, 1, 1), palette['B'])]\n"
+        "    bounds(group)\n"
     )
 
 
@@ -282,14 +305,14 @@ def test_mutation_inside_build_is_not_a_skip():
 def test_static_check_never_runs_the_source(tmp_path, monkeypatch):
     marker = tmp_path / "ran"
     fake_assetkit = types.ModuleType("assetkit")
-    fake_assetkit.touch = lambda: marker.write_text("x")
+    fake_assetkit.group = lambda: marker.write_text("x")
     monkeypatch.setitem(sys.modules, "assetkit", fake_assetkit)
     source = (
-        "from assetkit import touch\n"
-        "touch()\n"
+        "from assetkit import group\n"
+        "group()\n"
         "1 / 0\n"
         "PALETTE = {'Body': (0.5, 0.5, 0.5, 1.0)}\n"
-        "def build(palette, extra=touch()):\n"
+        "def build(palette, extra=group()):\n"
         "    pass\n"
     )
     assert check_static(source) == []

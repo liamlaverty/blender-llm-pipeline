@@ -4,10 +4,12 @@ Built from ``result.json`` and the brief alone. No judge is involved, so variant
 purely the harness's own signals.
 """
 
+import dataclasses
+
 from harness import framing
 from harness.loop import default_accept
 
-from research import checks
+from research import briefs, checks
 
 # Tracebacks are cut to their last lines: the model needs where it failed, not the harness's stack.
 TRACEBACK_LINES = 25
@@ -59,16 +61,35 @@ def describe_result(result, brief):
             "- measured size (x, y, z), metres: {}".format(metrics.get("bbox")),
             "- bounds [min, max]: {}".format(metrics.get("bounds")),
         ]
-    if brief.plot:
-        check = checks.plot_check(brief, result)
-        lines.append("- plot {:g} m × {:g} m: {} ({})".format(*brief.plot, check["verdict"], check["evidence"]))
+    plot = briefs.footprint(brief)
+    outside = []
+    if plot:
+        check = checks.plot_check(dataclasses.replace(brief, plot=plot), result)
+        lines.append("- plot {:g} m × {:g} m: {} ({})".format(*plot, check["verdict"], check["evidence"]))
+        outside = plot_overflow(plot, metrics.get("bounds"))
     if metrics.get("bbox"):
         check = checks.size_check(brief, result)
         lines.append("- overall size against the brief: {} ({})".format(check["verdict"], check["evidence"]))
+    if outside:
+        lines += ["", "Part of the asset is outside its {:g} m × {:g} m plot ({}), so it would be rejected, however "
+                      "good it looks. Move or shrink those parts until every part fits.".format(
+                          *plot, ", ".join(outside))]
     hint = framing_hint(result)
     if hint:
         lines += ["", hint]
     return "\n".join(lines)
+
+
+def plot_overflow(plot, bounds):
+    """Where the measured bounds leave a plot centred on the origin, e.g. ``["0.4 m past the east edge"]``."""
+    if not bounds:
+        return []
+    (min_x, min_y, min_z), (max_x, max_y, _) = bounds
+    half_x, half_y = plot[0] / 2, plot[1] / 2
+    edges = (("east", max_x - half_x), ("west", -half_x - min_x), ("north", max_y - half_y),
+             ("south", -half_y - min_y), ("ground", -min_z))
+    return ["{:.2g} m {}".format(by, "below the ground" if edge == "ground" else "past the {} edge".format(edge))
+            for edge, by in edges if by > checks.TOLERANCE]
 
 
 def summary_line(index, result, plan=None):

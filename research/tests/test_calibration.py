@@ -218,6 +218,8 @@ def test_the_real_sources_file_is_valid():
     assert variants == set(name for name in os.listdir(os.path.join(CALIBRATION_DIR, "variants")) if name.endswith(".py"))
 
 
+@pytest.mark.skip(reason="the variants were written for the assetkit retired on 30 Oct 2026; the set's renders "
+                         "and labels are fixed, so they're kept as a record and not rebuilt")
 def test_variants_pass_the_static_check():
     from harness import contract
 

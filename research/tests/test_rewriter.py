@@ -102,7 +102,7 @@ def test_request_shape(tmp_path):
 
 def test_local_prompt_asks_for_a_python_block_not_json(tmp_path):
     reply = "PLAN: Built a stone well.\n\n```python\n" + GOOD + "```\n"
-    rewrite, sdk = _rewriter(tmp_path, [message(text=reply)], prompts={"rewriter": "local-v1"},
+    rewrite, sdk = _rewriter(tmp_path, [message(text=reply)], prompts={"rewriter": "local-v2"},
                              models={"rewriter": {"model": "claude-opus-5-5", "thinking": "disabled"}})
     assert rewrite(SEED, None) == GOOD
     (request,) = sdk.requests
@@ -125,7 +125,8 @@ def test_system_prompt_is_identical_across_calls_and_modes(tmp_path):
     assert len({hashlib.sha256(text.encode()).hexdigest() for text in systems}) == 1
     system = systems[0]
     assert "Rules for asset files" in system and "mesh_from_polygons" in system
-    assert "LAWN_TOP" in system and "ToonCube" in system, "both worked examples are included"
+    assert "PICKETS_PER_SIDE" in system and "ToonCube" in system, "both worked examples are included"
+    assert "Example: a hay cart" in system and "is rejected, however good it looks" in system
     assert "${" not in system
 
 
@@ -283,6 +284,23 @@ def test_critic_output_never_reaches_selection_or_scoring():
         assert not [text for text in strings if "critic" in text], name  # no critic event, role or transcript read
 
 
+@pytest.mark.parametrize("version, replacement", [("v1", "v2"), ("local-v1", "local-v2")])
+def test_retired_prompts_are_refused(tmp_path, version, replacement):
+    with pytest.raises(ValueError, match="retired.*{!r}".format(replacement)):
+        _rewriter(tmp_path, [], prompts={"rewriter": version})
+
+
+def test_a_plot_overflow_is_said_plainly(tmp_path):
+    from research import briefs, feedback
+    brief = briefs.parse(str(Path(REPO_ROOT) / "research" / "briefs" / "small-town-briefs" / "art_deco_house.md"))
+    result = {"status": "ok", "metrics": {"alpha_coverage": 0.4, "clipped": False, "bbox": [16.4, 16, 7.2],
+                                          "bounds": [[-8.4, -8.0, 0.0], [8.0, 8.0, 7.2]]}}
+    text = feedback.describe_result(result, brief)
+    assert "outside its 16 m × 16 m plot (0.4 m past the west edge), so it would be rejected" in text
+    inside = dict(result, metrics=dict(result["metrics"], bounds=[[-8.0, -8.0, 0.0], [8.0, 8.0, 7.2]]))
+    assert "would be rejected" not in feedback.describe_result(inside, brief)
+
+
 def test_unimplemented_variants_are_refused(tmp_path):
     config = _config(tmp_path)
     config["loop"]["variant"] = "E"
@@ -370,9 +388,9 @@ def test_passing_source_needs_no_repair(tmp_path):
 def test_generated_code_never_runs_on_the_host(tmp_path, monkeypatch):
     marker = tmp_path / "ran"
     fake_assetkit = types.ModuleType("assetkit")
-    fake_assetkit.touch = lambda: marker.write_text("x")
+    fake_assetkit.group = lambda: marker.write_text("x")
     monkeypatch.setitem(sys.modules, "assetkit", fake_assetkit)
-    side_effect = "from assetkit import touch\ntouch()\n" + GOOD.split('"""A well."""', 1)[1]
+    side_effect = "from assetkit import group\ngroup()\n" + GOOD.split('"""A well."""', 1)[1]
     rewrite, _ = _rewriter(tmp_path, [message(source=side_effect)])
     assert rewrite(SEED, None) == side_effect
     assert not marker.exists()

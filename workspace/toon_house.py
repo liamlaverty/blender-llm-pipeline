@@ -1,6 +1,6 @@
 """Cell-shaded cartoon house: cube walls, gable roof, door, windows, chimney, garden and fence."""
 
-from assetkit import add_box, duplicate, make_mesh, mesh_from_polygons
+from assetkit import add_box, add_gable_roof, array, bounds, extrude_outline, place_on
 
 CONFIG = {
     # The framing rule for a 6.7 × 6.7 × 3.9 m asset (docs/asset-rules.md, rule 8).
@@ -20,58 +20,31 @@ PALETTE = {
     "Fence": (0.95, 0.95, 0.90, 1.0),
 }
 
-# The lawn is a slab from the ground (z = 0) up to LAWN_TOP; everything else stands on it.
-LAWN_TOP = 0.1
-
 WALL_HALF = 1.0
 WALL_HEIGHT = 2.0
-ROOF_OVERHANG = 0.25
-RIDGE_HEIGHT = 3.2
 
 PLOT_HALF = 3.0
-PATH_HALF_WIDTH = 0.45
 GATE_HALF = 0.65
 FENCE_HEIGHT = 0.8
 PICKET_WIDTH = 0.26
 PICKET_THICKNESS = 0.10
-PICKET_SPACING = 0.55
+PICKET_SPACING = 0.6
+PICKETS_PER_SIDE = 11
 
 
-def add_roof(material):
-    span = WALL_HALF + ROOF_OVERHANG
-    eaves, ridge = LAWN_TOP + WALL_HEIGHT, LAWN_TOP + RIDGE_HEIGHT
-    verts = [
-        (-span, -span, eaves),
-        (span, -span, eaves),
-        (span, span, eaves),
-        (-span, span, eaves),
-        (-span, 0.0, ridge),
-        (span, 0.0, ridge),
-    ]
-    # Wound so every normal points outwards; Freestyle creases depend on it.
-    faces = [
-        (0, 3, 2, 1),
-        (0, 1, 5, 4),
-        (4, 5, 2, 3),
-        (0, 4, 3),
-        (1, 2, 5),
-    ]
-    return mesh_from_polygons("Roof", verts, faces, material)
+def build_house(palette, lawn):
+    walls = add_box("Walls", (0.0, 0.0, 0.0), (WALL_HALF * 2, WALL_HALF * 2, WALL_HEIGHT), palette["Walls"])
+    place_on(walls, lawn)
+    eaves = bounds(walls).top
+    add_gable_roof("Roof", (0.0, 0.0, eaves), (WALL_HALF * 2, WALL_HALF * 2), 1.2, palette["Roof"],
+                   overhang=0.25, ridge_axis="X")
+    # The chimney rises through the south slope and stands clear of the ridge.
+    add_box("Chimney", (0.55, 0.0, eaves + 1.0), (0.35, 0.35, 1.4), palette["Chimney"])
 
-
-def build_house(palette):
-    add_box(
-        "Walls",
-        (0.0, 0.0, LAWN_TOP + WALL_HEIGHT / 2.0),
-        (WALL_HALF * 2, WALL_HALF * 2, WALL_HEIGHT),
-        palette["Walls"],
-    )
-    add_roof(palette["Roof"])
-    add_box("Door", (0.0, -WALL_HALF, LAWN_TOP + 0.55), (0.6, 0.12, 1.1), palette["Door"])
-    add_box("Chimney", (0.55, 0.0, LAWN_TOP + 3.1), (0.35, 0.35, 1.4), palette["Chimney"])
-
+    floor = bounds(lawn).top
+    add_box("Door", (0.0, -WALL_HALF, floor + 0.55), (0.6, 0.12, 1.1), palette["Door"])
+    sill = floor + 1.35
     window = (0.5, 0.12, 0.5)
-    sill = LAWN_TOP + 1.35
     add_box("WindowFrontLeft", (-0.6, -WALL_HALF, sill), window, palette["Window"])
     add_box("WindowFrontRight", (0.6, -WALL_HALF, sill), window, palette["Window"])
     add_box("WindowBack", (0.0, WALL_HALF, sill), window, palette["Window"])
@@ -79,84 +52,40 @@ def build_house(palette):
     add_box("WindowWest", (-WALL_HALF, 0.0, sill), (0.12, 0.5, 0.5), palette["Window"])
 
 
-def make_picket_mesh(material):
-    half_w = PICKET_WIDTH / 2.0
-    half_t = PICKET_THICKNESS / 2.0
+def picket(material, location, axis):
+    """One pointed picket. axis="Y" faces north-south (the front and back runs), "X" east-west."""
+    half = PICKET_WIDTH / 2.0
     shoulder = FENCE_HEIGHT - PICKET_WIDTH
-
-    # Pentagon profile in XZ (pointed top), extruded along Y.
-    profile = [
-        (-half_w, 0.0),
-        (half_w, 0.0),
-        (half_w, shoulder),
-        (0.0, FENCE_HEIGHT),
-        (-half_w, shoulder),
-    ]
-    verts = [(x, -half_t, z) for x, z in profile] + [(x, half_t, z) for x, z in profile]
-    faces = [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9)]
-    faces += [(i, (i + 1) % 5, (i + 1) % 5 + 5, i + 5) for i in range(5)]
-    return make_mesh("PicketMesh", verts, faces, material)
+    outline = [(-half, 0.0), (half, 0.0), (half, shoulder), (0.0, FENCE_HEIGHT), (-half, shoulder)]
+    return extrude_outline("Picket", outline, PICKET_THICKNESS, material, location=location, axis=axis)
 
 
-def add_fence(material):
-    mesh = make_picket_mesh(material)
+def build_fence(material, floor):
+    step = PICKET_SPACING
+    # Back, east and west runs: a full row of pickets each.
+    array(picket(material, (-PLOT_HALF, PLOT_HALF, floor), "Y"), PICKETS_PER_SIDE, (step, 0, 0))
+    for x in (-PLOT_HALF, PLOT_HALF):
+        array(picket(material, (x, -PLOT_HALF, floor), "X"), PICKETS_PER_SIDE, (0, step, 0))
+    # Front run: two rows, leaving a gate gap over the path.
+    per_half = int((PLOT_HALF - GATE_HALF) / step) + 1
+    array(picket(material, (-PLOT_HALF, -PLOT_HALF, floor), "Y"), per_half, (step, 0, 0))
+    array(picket(material, (PLOT_HALF, -PLOT_HALF, floor), "Y"), per_half, (-step, 0, 0))
 
-    rail_height = 0.06
-    rail_depth = 0.04
-    rail_levels = (LAWN_TOP + FENCE_HEIGHT * 0.25, LAWN_TOP + FENCE_HEIGHT * 0.62)
-
-    # (axis the run travels along, fixed coordinate, picket rotation in degrees)
-    sides = (
-        ("x", -PLOT_HALF, 0.0),
-        ("x", PLOT_HALF, 0.0),
-        ("y", -PLOT_HALF, 90.0),
-        ("y", PLOT_HALF, 90.0),
-    )
-
-    steps = int((PLOT_HALF * 2.0) / PICKET_SPACING)
-    for axis, fixed, rotation_z in sides:
-        is_gate_side = axis == "x" and fixed < 0.0
-
-        for i in range(steps + 1):
-            run = -PLOT_HALF + i * (PLOT_HALF * 2.0 / steps)
-            if is_gate_side and abs(run) < GATE_HALF:
-                continue
-            location = (run, fixed, LAWN_TOP) if axis == "x" else (fixed, run, LAWN_TOP)
-            duplicate(mesh, location, rotation_z)
-
-        segments = (
-            [(-PLOT_HALF, -GATE_HALF), (GATE_HALF, PLOT_HALF)]
-            if is_gate_side
-            else [(-PLOT_HALF, PLOT_HALF)]
-        )
-        for start, end in segments:
-            centre = (start + end) / 2.0
-            length = end - start
-            for level in rail_levels:
-                location = (centre, fixed, level) if axis == "x" else (fixed, centre, level)
-                dimensions = (
-                    (length, rail_depth, rail_height)
-                    if axis == "x"
-                    else (rail_depth, length, rail_height)
-                )
-                add_box("Rail", location, dimensions, material)
-
-
-def build_garden(palette):
-    ground = PLOT_HALF + 0.35
-    add_box("Grass", (0.0, 0.0, LAWN_TOP / 2.0), (ground * 2, ground * 2, LAWN_TOP), palette["Grass"])
-
-    path_start = -WALL_HALF
-    path_end = -PLOT_HALF - 0.15
-    add_box(
-        "Path",
-        (0.0, (path_start + path_end) / 2.0, LAWN_TOP + 0.02),
-        (PATH_HALF_WIDTH * 2, path_start - path_end, 0.04),
-        palette["Path"],
-    )
-    add_fence(palette["Fence"])
+    # Two rails along each run; the front rails stop at the gate.
+    for level in (floor + FENCE_HEIGHT * 0.25, floor + FENCE_HEIGHT * 0.62):
+        add_box("Rail", (0.0, PLOT_HALF, level), (PLOT_HALF * 2, 0.04, 0.06), material)
+        for x in (-PLOT_HALF, PLOT_HALF):
+            add_box("Rail", (x, 0.0, level), (0.04, PLOT_HALF * 2, 0.06), material)
+        length = PLOT_HALF - GATE_HALF
+        for sign in (-1, 1):
+            add_box("Rail", (sign * (GATE_HALF + length / 2.0), -PLOT_HALF, level), (length, 0.04, 0.06), material)
 
 
 def build(palette):
-    build_house(palette)
-    build_garden(palette)
+    ground = PLOT_HALF + 0.35
+    lawn = add_box("Grass", (0.0, 0.0, 0.05), (ground * 2, ground * 2, 0.1), palette["Grass"])
+    floor = bounds(lawn).top
+    path = add_box("Path", (0.0, -(WALL_HALF + ground) / 2.0, 0.0), (0.9, ground - WALL_HALF, 0.04), palette["Path"])
+    place_on(path, lawn)
+    build_house(palette, lawn)
+    build_fence(palette["Fence"], floor)

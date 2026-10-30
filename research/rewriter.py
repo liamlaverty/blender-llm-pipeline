@@ -40,6 +40,11 @@ from research.scale import describe_scale
 PROMPTS_DIR = os.path.join(RESEARCH_DIR, "prompts")
 EXAMPLES = ("toon_house", "toon_cube")
 MODES = ("A-prime", "B", "C", "D")
+DEFAULT_PROMPT = "v2"
+# Prompt versions that describe an assetkit which no longer exists, and what replaced them. v1 and
+# local-v1 include docs/asset-rules.md and the workspace examples verbatim, and both changed with
+# the assetkit additions (30 Oct 2026), so running them would teach the model the wrong API.
+RETIRED_PROMPTS = {"v1": "v2", "local-v1": "local-v2"}
 SEES_RENDER = ("C", "D")
 DEFAULT_MODEL = "claude-opus-5-5"
 DEFAULT_EFFORT = "high"
@@ -159,7 +164,11 @@ class Rewriter:
         self.thinking = settings.get("thinking", "adaptive")
         if self.thinking not in ("adaptive", "disabled"):
             raise ValueError("models.rewriter.thinking must be 'adaptive' or 'disabled'")
-        self.prompt_version = config["prompts"].get("rewriter", "v1")
+        self.prompt_version = config["prompts"].get("rewriter", DEFAULT_PROMPT)
+        if self.prompt_version in RETIRED_PROMPTS:
+            raise ValueError("rewriter prompt {!r} was retired with the assetkit additions: it describes the old API. "
+                             "Use {!r}, under a new experiment id".format(
+                                 self.prompt_version, RETIRED_PROMPTS[self.prompt_version]))
         # "local-*" prompts ask for a plan line and a python block instead of JSON: local models
         # can't reliably put a whole file inside a JSON string. Asking for a JSON schema as well
         # would contradict the prompt.
