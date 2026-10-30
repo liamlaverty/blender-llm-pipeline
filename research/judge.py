@@ -225,6 +225,7 @@ class VisionModel:
 
 
 WINNERS = ("A", "B", "tie")
+PAIRWISE_LAYOUTS = ("grouped", "interleaved")
 PAIRWISE_SCHEMA = {
     "type": "object",
     "properties": {"reasons": {"type": "string"}, "winner": {"type": "string", "enum": list(WINNERS)}},
@@ -251,6 +252,18 @@ def parse_winner(text):
     raise ValueError("no {\"winner\": …} object in the reply")
 
 
+def pairwise_from_absolute(judgement_a, judgement_b):
+    """Which of two absolute judgements of the same brief passes more criteria: ``a``, ``b`` or ``tie``.
+
+    The pairwise verdict used for scoring. Gemma's own pairwise calls changed winner on about half
+    of all pairs when the order was swapped (Phase 11), and this can't depend on order at all.
+    """
+    passes_a, passes_b = (sum(v["verdict"] == "pass" for v in j["verdicts"]) for j in (judgement_a, judgement_b))
+    winner = "a" if passes_a > passes_b else "b" if passes_b > passes_a else "tie"
+    return {"winner": winner, "passes_a": passes_a, "passes_b": passes_b, "method": "from_absolute",
+            "model": judgement_a["model"], "prompt_version": judgement_a["prompt_version"]}
+
+
 class Judge:
     def __init__(self, settings, ledger, experiment_dir, client=None):
         self.vision = VisionModel(settings, "judge", ledger, experiment_dir, client=client)
@@ -258,8 +271,13 @@ class Judge:
         self.prompt_version = self.vision.prompt_version
         self.system = load_prompt("judge-absolute-system", self.prompt_version).substitute()
         self.turn = load_prompt("judge-absolute-turn", self.prompt_version)
-        self.pairwise_system = load_prompt("judge-pairwise-system", self.prompt_version).substitute()
-        self.pairwise_turn = load_prompt("judge-pairwise-turn", self.prompt_version)
+        # Pairwise has its own prompt version (``prompts.pairwise``, default the judge's) and image
+        # layout (``models.judge.pairwise_layout``): "grouped" shows all of A then all of B;
+        # "interleaved" shows each view of A beside the same view of B.
+        self.pairwise_version = settings.get("prompts", {}).get("pairwise", self.prompt_version)
+        self.pairwise_layout = settings["models"].get("judge", {}).get("pairwise_layout", "grouped")
+        if self.pairwise_layout not in PAIRWISE_LAYOUTS:
+            raise ValueError("pairwise_layout must be one of {}".format(PAIRWISE_LAYOUTS))
 
     def absolute(self, run_dir, brief, result, loop_key):
         """A judgement: ``{model, prompt_version, verdicts, attempts, errors, transcripts}``.
@@ -274,13 +292,19 @@ class Judge:
 
         ``first`` and ``second`` are ``(run_dir, result)`` pairs.
         """
-        text = self.pairwise_turn.substitute(
+        # Loaded here, not in __init__: scoring uses pairwise_from_absolute, so most judge versions
+        # have no pairwise prompt of their own.
+        pairwise_system = load_prompt("judge-pairwise-system", self.pairwise_version).substitute()
+        text = load_prompt("judge-pairwise-turn", self.pairwise_version).substitute(
             brief=brief.markdown().rstrip(),
             scale_a=describe_scale(first[1]) or "", scale_b=describe_scale(second[1]) or "")
-        content = ([{"type": "text", "text": text}]
-                   + images.view_blocks(first[0], self.vision.image_scale, caption="Asset A. ")
-                   + images.view_blocks(second[0], self.vision.image_scale, caption="Asset B. "))
-        request = self.vision.request(self.pairwise_system, content, PAIRWISE_SCHEMA)
+        if self.pairwise_layout == "interleaved":
+            shown = images.paired_view_blocks(first[0], second[0], self.vision.image_scale)
+        else:
+            shown = (images.view_blocks(first[0], self.vision.image_scale, caption="Asset A. ")
+                     + images.view_blocks(second[0], self.vision.image_scale, caption="Asset B. "))
+        content = [{"type": "text", "text": text}] + shown
+        request = self.vision.request(pairwise_system, content, PAIRWISE_SCHEMA)
         (winner, reasons), transcripts, _ = self.vision.ask(request, parse_winner, loop_key, first[0])
         return winner, reasons, transcripts
 
@@ -303,7 +327,8 @@ class Judge:
         winners = {verdict["winner"] for verdict in verdicts}
         return {
             "model": self.model,
-            "prompt_version": self.prompt_version,
+            "prompt_version": self.pairwise_version,
+            "layout": self.pairwise_layout,
             "winner": winners.pop() if len(winners) == 1 else "tie",
             "seed": seed,
             "a_shown_first": a_first,

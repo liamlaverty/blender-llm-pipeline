@@ -39,52 +39,52 @@
         {
           "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
           "kind": "must_include",
-          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_not_include: any part outside the 16 m × 16 m plot",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+          "question": "Is this absent: any part outside the 16 m × 16 m plot? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: smoke, steam or clouds",
           "kind": "must_not_include",
-          "question": "Is this absent: smoke, steam or clouds?"
+          "question": "Is this absent: smoke, steam or clouds? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 3.9 m (tall). Each view is 12 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -138,42 +138,42 @@
         {
           "key": "must_not_include: lids on the crates",
           "kind": "must_not_include",
-          "question": "Is this absent: lids on the crates?"
+          "question": "Is this absent: lids on the crates? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: ground plane larger than 2 m",
           "kind": "must_not_include",
-          "question": "Is this absent: ground plane larger than 2 m?"
+          "question": "Is this absent: ground plane larger than 2 m? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 2 m (east–west) × 2 m (north–south) × 2 m (tall). Each view is 5 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -222,52 +222,52 @@
         {
           "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
           "kind": "must_include",
-          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_not_include: any part outside the 16 m × 16 m plot",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+          "question": "Is this absent: any part outside the 16 m × 16 m plot? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: smoke, steam or clouds",
           "kind": "must_not_include",
-          "question": "Is this absent: smoke, steam or clouds?"
+          "question": "Is this absent: smoke, steam or clouds? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 2.1 m (tall). Each view is 12 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -316,52 +316,52 @@
         {
           "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
           "kind": "must_include",
-          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_not_include: any part outside the 16 m × 16 m plot",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+          "question": "Is this absent: any part outside the 16 m × 16 m plot? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: smoke, steam or clouds",
           "kind": "must_not_include",
-          "question": "Is this absent: smoke, steam or clouds?"
+          "question": "Is this absent: smoke, steam or clouds? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 3.9 m (tall). Each view is 12 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -410,52 +410,52 @@
         {
           "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
           "kind": "must_include",
-          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_not_include: any part outside the 16 m × 16 m plot",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+          "question": "Is this absent: any part outside the 16 m × 16 m plot? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: smoke, steam or clouds",
           "kind": "must_not_include",
-          "question": "Is this absent: smoke, steam or clouds?"
+          "question": "Is this absent: smoke, steam or clouds? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 3.9 m (tall). Each view is 4.5 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -489,7 +489,7 @@
         {
           "key": "must_include: a tall post at least 0.2 m thick, rising most of the full height",
           "kind": "must_include",
-          "question": "Is this visible: a tall post at least 0.2 m thick, rising most of the full height?"
+          "question": "Is this visible: a tall post at least 0.2 m thick, rising most of the full height? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_include: a round base at the foot of the post, wider than the post and darker in colour",
@@ -499,7 +499,7 @@
         {
           "key": "must_include: a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post",
           "kind": "must_include",
-          "question": "Is this visible: a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post?"
+          "question": "Is this visible: a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_include: a lamp head at the end of the arm, wider than the arm and lighter in colour than the post",
@@ -509,42 +509,42 @@
         {
           "key": "must_not_include: any part outside a 4 m × 4 m square",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside a 4 m × 4 m square?"
+          "question": "Is this absent: any part outside a 4 m × 4 m square? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 2 m (east–west) × 0.7 m (north–south) × 5.8 m (tall). Each view is 9.7 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -598,42 +598,42 @@
         {
           "key": "must_not_include: lids on the crates",
           "kind": "must_not_include",
-          "question": "Is this absent: lids on the crates?"
+          "question": "Is this absent: lids on the crates? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: ground plane larger than 2 m",
           "kind": "must_not_include",
-          "question": "Is this absent: ground plane larger than 2 m?"
+          "question": "Is this absent: ground plane larger than 2 m? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "Nothing was built: the scene is empty. Each view is 3.2 m across; the small copy shows the same view at a quarter of the size.",
@@ -692,47 +692,47 @@
         {
           "key": "must_not_include: any part outside the 16 m × 16 m plot",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+          "question": "Is this absent: any part outside the 16 m × 16 m plot? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: text, letters or logos made from geometry",
           "kind": "must_not_include",
-          "question": "Is this absent: text, letters or logos made from geometry?"
+          "question": "Is this absent: text, letters or logos made from geometry? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 8 m (east–west) × 8 m (north–south) × 8 m (tall). Each view is 18 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -766,7 +766,7 @@
         {
           "key": "must_include: a tall round tower, at least 2 m across at the base and narrower at the top",
           "kind": "must_include",
-          "question": "Is this visible: a tall round tower, at least 2 m across at the base and narrower at the top?"
+          "question": "Is this visible: a tall round tower, at least 2 m across at the base and narrower at the top? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_include: a housing at the top of the tower, longer than it is wide",
@@ -786,47 +786,47 @@
         {
           "key": "must_include: each blade wide and solid enough to see from a distance, at least 1.5 m across at its widest",
           "kind": "must_include",
-          "question": "Is this visible: each blade wide and solid enough to see from a distance, at least 1.5 m across at its widest?"
+          "question": "Is this visible: each blade wide and solid enough to see from a distance, at least 1.5 m across at its widest? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_not_include: text, letters or logos made from geometry",
           "kind": "must_not_include",
-          "question": "Is this absent: text, letters or logos made from geometry?"
+          "question": "Is this absent: text, letters or logos made from geometry? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 3.9 m (tall). Each view is 12 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -860,12 +860,12 @@
         {
           "key": "must_include: a round tank at the top, about 10 m across",
           "kind": "must_include",
-          "question": "Is this visible: a round tank at the top, about 10 m across?"
+          "question": "Is this visible: a round tank at the top, about 10 m across? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_include: at least four legs holding the tank clear of the ground, each thick enough to see from a distance, at least 0.6 m across",
           "kind": "must_include",
-          "question": "Is this visible: at least four legs holding the tank clear of the ground, each thick enough to see from a distance, at least 0.6 m across?"
+          "question": "Is this visible: at least four legs holding the tank clear of the ground, each thick enough to see from a distance, at least 0.6 m across? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_include: the tank raised so that the open space under it is more than half of the tower's height",
@@ -875,7 +875,7 @@
         {
           "key": "must_include: a thick horizontal ring joining the legs part of the way up, at least 0.5 m deep",
           "kind": "must_include",
-          "question": "Is this visible: a thick horizontal ring joining the legs part of the way up, at least 0.5 m deep?"
+          "question": "Is this visible: a thick horizontal ring joining the legs part of the way up, at least 0.5 m deep? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_include: a cone-shaped or domed roof on the tank",
@@ -885,47 +885,47 @@
         {
           "key": "must_not_include: any part outside the 16 m × 16 m plot",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+          "question": "Is this absent: any part outside the 16 m × 16 m plot? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: text, letters or logos made from geometry",
           "kind": "must_not_include",
-          "question": "Is this absent: text, letters or logos made from geometry?"
+          "question": "Is this absent: text, letters or logos made from geometry? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 80 m (east–west) × 80 m (north–south) × 60 m (tall). Each view is 30 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -974,52 +974,52 @@
         {
           "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
           "kind": "must_include",
-          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_not_include: any part outside the 16 m × 16 m plot",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+          "question": "Is this absent: any part outside the 16 m × 16 m plot? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: smoke, steam or clouds",
           "kind": "must_not_include",
-          "question": "Is this absent: smoke, steam or clouds?"
+          "question": "Is this absent: smoke, steam or clouds? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 3.9 m (tall). Each view is 60 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -1068,52 +1068,52 @@
         {
           "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
           "kind": "must_include",
-          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_not_include: any part outside the 16 m × 16 m plot",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+          "question": "Is this absent: any part outside the 16 m × 16 m plot? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: smoke, steam or clouds",
           "kind": "must_not_include",
-          "question": "Is this absent: smoke, steam or clouds?"
+          "question": "Is this absent: smoke, steam or clouds? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 6.7 m (east–west) × 6.7 m (north–south) × 5.1 m (tall). Each view is 13 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -1167,37 +1167,37 @@
         {
           "key": "must_not_include: ground plane larger than 4 m",
           "kind": "must_not_include",
-          "question": "Is this absent: ground plane larger than 4 m?"
+          "question": "Is this absent: ground plane larger than 4 m? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 3.4 m (east–west) × 0.2 m (north–south) × 1 m (tall). Each view is 3.6 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -1251,37 +1251,37 @@
         {
           "key": "must_not_include: ground plane larger than 4 m",
           "kind": "must_not_include",
-          "question": "Is this absent: ground plane larger than 4 m?"
+          "question": "Is this absent: ground plane larger than 4 m? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 3.4 m (east–west) × 2.8 m (north–south) × 2.9 m (tall). Each view is 7.4 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -1330,52 +1330,52 @@
         {
           "key": "must_include: a chunky chimney about 1 m wide, rising above the roof",
           "kind": "must_include",
-          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof?"
+          "question": "Is this visible: a chunky chimney about 1 m wide, rising above the roof? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_not_include: any part outside the 16 m × 16 m plot",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside the 16 m × 16 m plot?"
+          "question": "Is this absent: any part outside the 16 m × 16 m plot? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: smoke, steam or clouds",
           "kind": "must_not_include",
-          "question": "Is this absent: smoke, steam or clouds?"
+          "question": "Is this absent: smoke, steam or clouds? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 67 m (east–west) × 67 m (north–south) × 39 m (tall). Each view is 118 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -1409,7 +1409,7 @@
         {
           "key": "must_include: a tall post at least 0.2 m thick, rising most of the full height",
           "kind": "must_include",
-          "question": "Is this visible: a tall post at least 0.2 m thick, rising most of the full height?"
+          "question": "Is this visible: a tall post at least 0.2 m thick, rising most of the full height? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_include: a round base at the foot of the post, wider than the post and darker in colour",
@@ -1419,7 +1419,7 @@
         {
           "key": "must_include: a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post",
           "kind": "must_include",
-          "question": "Is this visible: a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post?"
+          "question": "Is this visible: a smoothly curved arm, at least 0.15 m thick, bending out from the top of the post? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_include: a lamp head at the end of the arm, wider than the arm and lighter in colour than the post",
@@ -1429,42 +1429,42 @@
         {
           "key": "must_not_include: any part outside a 4 m × 4 m square",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside a 4 m × 4 m square?"
+          "question": "Is this absent: any part outside a 4 m × 4 m square? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 14 m (east–west) × 5.4 m (north–south) × 40 m (tall). Each view is 57 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",
@@ -1508,12 +1508,12 @@
         {
           "key": "must_include: solid dark corner columns running the full height of the tower, about 1 m wide",
           "kind": "must_include",
-          "question": "Is this visible: solid dark corner columns running the full height of the tower, about 1 m wide?"
+          "question": "Is this visible: solid dark corner columns running the full height of the tower, about 1 m wide? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_include: a spire at the centre of the roof, round in section and tapering to a point, about 20 m tall",
           "kind": "must_include",
-          "question": "Is this visible: a spire at the centre of the roof, round in section and tapering to a point, about 20 m tall?"
+          "question": "Is this visible: a spire at the centre of the roof, round in section and tapering to a point, about 20 m tall? Judge any size it gives against the measured size in the scale note; the asset being the wrong size overall doesn't fail it."
         },
         {
           "key": "must_include: a ground-floor entrance with a flat canopy over the doors",
@@ -1523,47 +1523,47 @@
         {
           "key": "must_not_include: any part outside the 32 m × 32 m plot",
           "kind": "must_not_include",
-          "question": "Is this absent: any part outside the 32 m × 32 m plot?"
+          "question": "Is this absent: any part outside the 32 m × 32 m plot? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: text, letters or logos made from geometry",
           "kind": "must_not_include",
-          "question": "Is this absent: text, letters or logos made from geometry?"
+          "question": "Is this absent: text, letters or logos made from geometry? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "must_not_include: a ground plane, pavement or road",
           "kind": "must_not_include",
-          "question": "Is this absent: a ground plane, pavement or road?"
+          "question": "Is this absent: a ground plane, pavement or road? Pass when it isn't there, including when nothing was built."
         },
         {
           "key": "recognisable",
           "kind": "fixed",
-          "question": "Would a player name it as the brief's subject without being told? Ignore any text or letters in the render: spelling the name out doesn't count."
+          "question": "Does it read as the kind of thing the brief describes, in keeping with its description, without being told? A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name: a tolbooth that reads as an old civic hall with a tower and spire passes. Ignore any text or letters in the render: spelling the name out doesn't count. This is the only fixed criterion about whether it's the right object."
         },
         {
           "key": "structurally plausible",
           "kind": "fixed",
-          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong."
+          "question": "Does it hold together? Nothing floating, nothing passing through anything else in a way that looks wrong. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "proportions",
           "kind": "fixed",
-          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately."
+          "question": "Are the parts plausibly sized relative to each other, e.g. a door against its wall, a lamp against its post? Ignore the overall size: it's measured separately. Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "style",
           "kind": "fixed",
-          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin?"
+          "question": "Does it look cel-shaded and outlined as intended: outlines visible, colour bands readable, and no areas turned solid black by parts that are too thin? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "framing",
           "kind": "fixed",
-          "question": "Is the whole asset in frame in every view, and big enough to see clearly?"
+          "question": "Is the whole asset in frame in every view, and big enough to see clearly? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         },
         {
           "key": "sprite readability",
           "kind": "fixed",
-          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game?"
+          "question": "Is it still clear what it is in the small copy, at the size it would appear in a game? Judge it as drawn, even if it's the wrong object: \"recognisable\" covers that."
         }
       ],
       "scale": "The asset's measured size is 0.7 m (east–west) × 0.76 m (north–south) × 3 m (tall). Each view is 4.6 m across; the small copy shows the same view at a quarter of the size. Overall size is checked separately; use these numbers to judge the size of any part the brief gives a size for, by comparing it with the whole.",

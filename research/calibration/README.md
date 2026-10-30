@@ -65,7 +65,9 @@ python -m research.calibration.labels
 ## What each verdict means
 
 Every criterion is a yes/no question, and **pass means yes**. That includes the "must not include"
-criteria: they ask whether the thing is *absent*, so a pass means it isn't there.
+criteria: they ask whether the thing is *absent*, so a pass means it isn't there, **even when the
+render is empty, all black or the wrong object**. Judge each criterion on its own: a render being
+bad overall isn't a reason to fail one that is met.
 
 | Verdict | When | Example |
 | --- | --- | --- |
@@ -80,16 +82,18 @@ agreement figure and reports how many there were.
 but could see someone choosing the other. Phase 11 reports agreement on clear-cut cases
 separately, and that's where the 90% target applies.
 
-The fixed criteria, asked of every render:
+The fixed criteria, asked of every render. All but "recognisable" are **judged as drawn**, even
+when it's the wrong object: a well-made house submitted as a wind turbine fails "recognisable"
+(and the turbine's "Must include" items), and can pass everything else.
 
 | Criterion | Pass when |
 | --- | --- |
-| recognisable | A player would name it as the brief's subject without being told. **Ignore text**: the word "WELL" spelled out in blocks doesn't make it a well |
+| recognisable | It reads as the kind of thing the brief describes, in keeping with its description, without being told. A specialised subject passes when it looks like what the description says, even if a player wouldn't know its name (a tolbooth that reads as an old civic hall with a tower and spire). **Ignore text**: the word "WELL" spelled out in blocks doesn't make it a well. The only fixed criterion about whether it's the right object |
 | structurally plausible | Nothing floats, and nothing passes through anything else in a way that looks wrong |
 | proportions | Parts are sized plausibly against each other: a door against its wall, a lamp head against its post. **Not** the overall size, which is measured (below). A well-proportioned house 39 m tall passes |
 | style | Cel-shaded and outlined as intended: outlines visible, colour bands readable, no parts turned solid black by being too thin |
 | framing | The whole asset is in frame in every view, and big enough to see clearly |
-| sprite readability | It's still clear what it is in the quarter-size copy |
+| sprite readability | It's still clear what it is (as drawn) in the quarter-size copy |
 
 Two things aren't labelled, because they're measured (`research/checks.py`):
 
@@ -100,8 +104,9 @@ Two things aren't labelled, because they're measured (`research/checks.py`):
   as feedback.
 
 Parts the brief gives a size for ("a chimney about 1 m wide") are still labelled: judge them
-against the measured whole in the Scale box. When you can't tell, choose **unsure** or untick
-clear-cut.
+against the measured whole in the Scale box. **Don't fail a part because the whole asset is the
+wrong size**: a 40 m lamp's post still passes "a tall post at least 0.2 m thick". Overall size is
+counted once, by the measured check. When you can't tell, choose **unsure** or untick clear-cut.
 
 ## Label format
 

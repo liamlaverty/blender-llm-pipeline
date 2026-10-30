@@ -11,9 +11,10 @@ Must include:
 - a porch over the front door, carried on two columns
 - tall round-headed windows, at least three along each side wall
 - a cross-shaped plan, with a short arm projecting from each long side
-- harled (roughly rendered) pale cream walls with darker grey stone corners and window surrounds
+- harled (roughly rendered) walls in a pale cream colour
+- darker grey stone at the corners of the walls and round the windows
 
 Must not include:
-- any part outside the 16 m × 32 m plot
+- any part outside the 32 m × 32 m plot
 - text, letters, dates or coats of arms made from geometry
 - a ground plane, pavement or road

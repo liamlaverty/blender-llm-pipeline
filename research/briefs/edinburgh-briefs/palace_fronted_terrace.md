@@ -14,6 +14,6 @@ Must include:
 - a balustraded parapet along the whole top of the front, with balusters thick enough to see from a distance
 
 Must not include:
-- any part outside the 48 m × 16 m plot
+- any part outside the 64 m × 32 m plot
 - a flat, unbroken front wall with the centre and end sections shown only as colour changes
 - a ground plane, pavement or road

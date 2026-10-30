@@ -29,6 +29,7 @@ library. **Nothing under `scripts/` imports this package**, so the harness stays
 | `judge.py` | The judge: absolute (per criterion) and pairwise, from the images alone |
 | `select.py` | The selector: picks one run per loop, with its own model and prompt |
 | `score.py` | Selects and scores an experiment's finished loops after the fact |
+| `rerender.py` | Re-renders runs cut by the old fixed-distance camera, for scoring; originals untouched |
 | `calibration/` | The human-labelled calibration set, its labelling page, and the agreement report |
 | `prompts/` | Versioned prompt templates (`<name>.<version>.md`) |
 | `configs/` | Versioned experiment configs, such as the staged smoke tests |
@@ -147,6 +148,18 @@ python -m research.calibration.report --config research/configs/judging/local-ge
 python -m research.score experiments/<id> --config research/configs/judging/local-gemma.json --stage select
 python -m research.score experiments/<id> --config research/configs/judging/local-gemma.json --stage judge
 ```
+
+Runs rendered before the camera near-clip fix (29 Oct 2026) show large assets with their front cut
+off. Re-render them first; scoring then uses the re-renders (`experiments/<id>/rerendered.json`):
+
+```sh
+BLENDER=scripts/blender-docker python -m research.rerender experiments/<id>
+```
+
+Pairwise verdicts in scoring come from the absolute ones (more criteria passed wins): the local
+judge's own pairwise calls changed winner on about half the pairs when the order was swapped.
+`--no-judge` on the calibration report never calls the judge, for a pass with only the
+selector's model loaded.
 
 The report goes to `experiments/calibration-<config id>-<prompt version>/report.md`. Scoring writes
 `experiments/<id>/selections.jsonl` (with the selector's calls under `selection/`) and

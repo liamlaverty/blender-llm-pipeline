@@ -16,4 +16,4 @@ Must include:
 Must not include:
 - any part outside a 16 m × 4 m strip
 - text, letters, dates or coats of arms made from geometry
-- a ground plane, pavement or road
+- rails, a road or pavement beyond the platform

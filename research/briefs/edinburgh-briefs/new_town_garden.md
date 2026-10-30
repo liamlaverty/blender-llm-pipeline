@@ -3,7 +3,7 @@ Tier: stress
 
 A railed private garden in the middle of a Georgian square, with a lawn, gravel paths and mature trees, for a New Town square in an Edinburgh-inspired city-building game.
 
-Size: about 48 m wide, 32 m deep, 12 m tall to the tops of the trees.
+Size: about 44 m wide, 28 m deep, 12 m tall to the tops of the trees.
 
 Must include:
 - iron railings thick enough to see from a distance, running round the whole edge

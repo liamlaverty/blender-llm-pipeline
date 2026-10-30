@@ -20,8 +20,8 @@
     }
   },
   "prompts": {
-    "judge": "v1",
-    "selector": "v1"
+    "judge": "v5",
+    "selector": "v2"
   },
   "prices": {
     "google/gemma-4-26b-a4b-qat": {

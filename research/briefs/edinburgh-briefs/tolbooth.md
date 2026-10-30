@@ -9,7 +9,7 @@ Must include:
 - a square tower rising above the ridge of the main roof
 - a short spire on top of the tower
 - a small round turret with a conical roof jutting out from each of the four top corners of the tower
-- a large clock face, about 2 m across, on a bracket jutting out from the tower over the street, with hands and plain hour marks
+- a large clock face, about 2 m across, on a bracket jutting out from the tower over the street, with dark hands on a pale face
 - crow-stepped gables on the main hall
 - a forestair, an outside stone stair, rising to a door at first-floor level
 

@@ -14,6 +14,6 @@ Must include:
 - rows of windows on the upper floors, each with a dark timber lower half and a pale glass upper half
 
 Must not include:
-- any part outside the 16 m × 16 m plot
+- any part outside the 16 m × 32 m plot
 - text, letters, dates or coats of arms made from geometry
 - a ground plane, pavement or road

@@ -8,7 +8,8 @@ Size: about 24 m long, 9 m deep, 9 m tall to the ridge.
 Must include:
 - ground-floor front doors in a row along one long side, at least three
 - outside stone stairs along the opposite long side, each rising to an upper-floor front door
-- a small grass garden behind a low wall in front of each flat, on both long sides of the row
+- small grass gardens in front of the flats, along both long sides of the row
+- a low wall along the front of the gardens
 - a pitched slate roof running the length of the row
 - at least three dormer windows projecting from the roof on each long side
 - a chimney stack on the wall between each pair of neighbouring houses

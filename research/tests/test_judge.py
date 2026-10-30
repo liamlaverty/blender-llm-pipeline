@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import os
+import shutil
 
 import pytest
 from PIL import Image
@@ -138,6 +139,8 @@ def test_framing_fails_by_measurement_and_plot_items_are_measured():
 def test_plot_from_item():
     assert briefs.plot_from_item("any part outside the 32 m × 16 m plot") == (32.0, 16.0)
     assert briefs.plot_from_item("any part outside a 4 m × 4 m square") == (4.0, 4.0)
+    assert briefs.plot_from_item("any part outside an 8 m × 8 m square") == (8.0, 8.0)
+    assert briefs.plot_from_item("any part outside a 16 m × 4 m strip") == (16.0, 4.0)
     assert briefs.plot_from_item("cables or wires leaving the plot") is None
 
 
@@ -361,7 +364,7 @@ def test_score_selects_judges_and_compares_then_resumes(tmp_path):
     from research import score
     from research.select import Selector
     experiment, key = _experiment(tmp_path)
-    sdk = AutoSDK(winners=("B",))
+    sdk = AutoSDK()
     ledger, client = _client(tmp_path, sdk, "c")
     judge = Judge(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
     selector = Selector(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
@@ -377,6 +380,7 @@ def test_score_selects_judges_and_compares_then_resumes(tmp_path):
     it3 = next(row for row in absolute if row["run_dir"].endswith("it3"))
     assert it3["attempts"] == 0 and all(v["source"] == MEASURED for v in it3["verdicts"])  # didn't render
     assert [(row["b_role"], row["run_b"].split("/")[-1]) for row in pairwise] == [("first_ok", "it1")]
+    assert pairwise[0]["method"] == "from_absolute" and pairwise[0]["winner"] == "tie"  # both pass everything
 
     calls = len(sdk.requests)
     score.score_experiment(str(experiment), SELECT_SETTINGS, judge=judge, selector=selector, log=lambda *a: None)
@@ -446,3 +450,113 @@ def test_score_stages_run_separately(tmp_path):
     run("judge")
     assert {request["model"] for request in sdk.requests} == {MODEL}
     assert (experiment / "judgements" / "absolute.jsonl").exists()
+
+
+def test_interleaved_layout_puts_each_view_of_a_beside_b(tmp_path):
+    a, b = (tmp_path / "a", tmp_path / "b")
+    a.mkdir(); b.mkdir()
+    _views(a); _views(b)
+    labels = [block["text"] for block in images.paired_view_blocks(a, b) if block["type"] == "text"]
+    assert labels[:4] == ["Looking north, asset A:", "Looking north, asset B:", "Looking east, asset A:",
+                          "Looking east, asset B:"]
+    assert len(labels) == 10
+    settings = dict(SETTINGS, prompts={"judge": "v2", "pairwise": "v3"},
+                    models={"judge": dict(SETTINGS["models"]["judge"], pairwise_layout="interleaved")})
+    ledger, client = _client(tmp_path, AutoSDK(winners=("B",)), "j")
+    judge = Judge(settings, ledger, str(tmp_path), client=client)
+    verdict = judge.pairwise((a, _result()), (b, _result()), _brief(), "L", 3)
+    assert verdict["prompt_version"] == "v3" and verdict["layout"] == "interleaved"
+    shown = client.sdk.requests[0]["messages"][0]["content"]
+    assert shown[1]["text"] == "Looking north, asset A:"
+
+
+def test_position_counts():
+    rows = [{"a": "x", "b": "y", "winner_ab": "y", "winner_ba": "x"}, {"a": "x", "b": "y", "winner_ab": "x", "winner_ba": "tie"}]
+    assert report.position_counts(rows) == (1, 2, 1)
+
+
+def test_measured_verdicts_are_kept_out_of_the_judges_agreement():
+    labels = {"r": _label({"framing": "pass", "style": "pass"})}
+    judged = {"r": {"verdicts": [
+        {"criterion": "framing", "kind": rubric.FIXED_KIND, "verdict": "fail", "evidence": "", "source": MEASURED},
+        {"criterion": "style", "kind": rubric.FIXED_KIND, "verdict": "pass", "evidence": "", "source": "model"}]}}
+    assert report.agreement(labels, judged, excluded={})["overall"]["compared"] == 1
+    assert "framing" not in report.agreement(labels, judged, excluded={})
+    measured = report.agreement(labels, judged, excluded={}, measured=True)["overall"]
+    assert measured["compared"] == 1 and measured["agreed"] == 0
+    assert [row[1]["criterion"] for row in report.disagreements(labels, judged, excluded={}, measured=True)] == ["framing"]
+    assert report.disagreements(labels, judged, excluded={}) == []
+
+
+def test_pairwise_from_absolute_counts_passes():
+    from research.judge import pairwise_from_absolute
+    def judgement(*verdicts):
+        return {"model": MODEL, "prompt_version": "v3", "verdicts": [{"verdict": v} for v in verdicts]}
+    assert pairwise_from_absolute(judgement("pass", "pass", "fail"), judgement("pass", "fail", "fail"))["winner"] == "a"
+    assert pairwise_from_absolute(judgement("fail", "unsure"), judgement("pass", "fail"))["winner"] == "b"
+    tie = pairwise_from_absolute(judgement("pass", "fail"), judgement("fail", "pass"))
+    assert tie == {"winner": "tie", "passes_a": 1, "passes_b": 1, "method": "from_absolute", "model": MODEL,
+                   "prompt_version": "v3"}
+
+
+@pytest.mark.skipif(not os.path.isdir(report.build_set.SET_DIR), reason="the calibration set isn't built here")
+def test_report_without_the_judge_never_calls_it(tmp_path):
+    class NoJudge:
+        model, prompt_version, pairwise_version, pairwise_layout = MODEL, "v1", "v1", "grouped"
+
+        def __getattr__(self, name):
+            raise AssertionError("the judge was called: " + name)
+
+    logged = []
+    path = report.run(SETTINGS, str(tmp_path), judge=NoJudge(), use_judge=False, pairwise=True, log=logged.append)
+    assert os.path.exists(path) and logged and all("not judged yet" in line for line in logged)
+
+
+def test_rerender_maps_cut_runs_and_score_uses_the_rerender(tmp_path, monkeypatch):
+    from research import REPO_ROOT, rerender, score
+    from research.select import Selector
+    experiment, key = _experiment(tmp_path, statuses=("ok", "ok"))
+    runs_root = tmp_path / "runs"
+    # Put the runs where an experiment's runs live: runs/<id>/<variant>/<slot>/<asset>/<stamp>.
+    ledger_path = experiment / "ledger.jsonl"
+    rows = [json.loads(line) for line in open(ledger_path)]
+    for index, row in enumerate(rows):
+        if row["event"] == "iteration":
+            src = os.path.join(REPO_ROOT, row["run_dir"])
+            dst = runs_root / "exp" / "B" / "rep-1" / "detached-house" / "stamp{}".format(row["iteration"])
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.rename(src, dst)
+            result = json.loads((dst / "result.json").read_text())
+            if row["iteration"] == 2:  # a 40 m-wide asset: the old 15 m camera cut it
+                result["metrics"]["bounds"] = [[-20, -20, 0], [20, 20, 10]]
+            (dst / "result.json").write_text(json.dumps(result))
+            rows[index]["run_dir"] = os.path.relpath(dst, REPO_ROOT)
+    ledger_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+    rendered = []
+
+    def fake_render(asset_path, target_root, name, result):
+        new_dir = tmp_path / "new" / name
+        shutil.copytree(os.path.dirname(asset_path), new_dir)
+        rendered.append((str(target_root), name))
+        return new_dir
+
+    mapping = rerender.rerender_experiment(str(experiment), render=fake_render, runs_root=str(runs_root), log=lambda *a: None)
+    assert len(mapping) == 1 and rendered == [(str(runs_root / "exp-rerendered" / "B" / "rep-1"), "detached-house")]
+    assert rerender.rerender_experiment(str(experiment), render=None, runs_root=str(runs_root), log=lambda *a: None) == mapping
+
+    ledger, client = _client(tmp_path, AutoSDK(), "c")
+    judge = Judge(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
+    selector = Selector(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
+    score.score_experiment(str(experiment), SELECT_SETTINGS, judge=judge, selector=selector, log=lambda *a: None)
+    absolute = [json.loads(l) for l in open(experiment / "judgements" / "absolute.jsonl")]
+    by_original = {row["original_run_dir"]: row["run_dir"] for row in absolute}
+    (old, new), = mapping.items()
+    assert by_original[old] == new  # the cut run was judged from its re-render
+    assert all(o == r for o, r in by_original.items() if o != old)
+
+
+def test_rerender_refuses_a_directory_without_a_ledger(tmp_path):
+    from research import rerender
+    with pytest.raises(FileNotFoundError, match="no ledger"):
+        rerender.rerender_experiment(str(tmp_path / "experiments" / "a b c"), render=None)

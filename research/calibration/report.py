@@ -52,6 +52,9 @@ KNOWN_NEGATIVES = {
     "broken-house_floating_roof": "structurally plausible",
 }
 TEXT_TRAP = ("text_trap-well_text_only", "recognisable")
+# The trap is asked this many times in all (the main judgement plus repeats), and must fail every
+# time: Gemma passed it about once in four single calls.
+TRAP_CALLS = 3
 
 GROUP_NAMES = {rubric.MUST_INCLUDE: "must include", rubric.MUST_NOT_INCLUDE: "must not include"}
 
@@ -66,12 +69,17 @@ def _human(labels_by_render, render_id):
     return {item["criterion"]: item for item in record["criteria"]} if record else {}
 
 
-def agreement(labels_by_render, judgements, excluded=EXCLUDED):
+def _counted(verdict, measured):
+    """Whether a verdict belongs in this tally: the judge's own (default), or only measured ones."""
+    return (verdict["source"] == MEASURED) == measured
+
+
+def agreement(labels_by_render, judgements, excluded=EXCLUDED, measured=False):
     """``{group: Counter}`` over labelled, judged, non-excluded renders, plus an "overall" entry.
 
-    Counter keys: ``compared`` (clear-cut pass/fail labels), ``agreed``, ``judge_unsure`` (on
-    compared labels), ``human_unsure``, ``not_clear_cut``, and ``measured`` (compared verdicts
-    that came from a measurement, not the judge).
+    Counts the judge's own verdicts only: measured ones don't test the judge. ``measured=True``
+    counts only the measured ones instead. Counter keys: ``compared`` (clear-cut pass/fail labels),
+    ``agreed``, ``judge_unsure`` (on compared labels), ``human_unsure`` and ``not_clear_cut``.
     """
     groups = collections.defaultdict(collections.Counter)
     for render_id, judgement in judgements.items():
@@ -80,7 +88,7 @@ def agreement(labels_by_render, judgements, excluded=EXCLUDED):
         human = _human(labels_by_render, render_id)
         for verdict in judgement["verdicts"]:
             label = human.get(verdict["criterion"])
-            if label is None:
+            if label is None or not _counted(verdict, measured):
                 continue
             for name in (group(verdict), "overall"):
                 counts = groups[name]
@@ -92,12 +100,11 @@ def agreement(labels_by_render, judgements, excluded=EXCLUDED):
                     counts["compared"] += 1
                     counts["agreed"] += verdict["verdict"] == label["verdict"]
                     counts["judge_unsure"] += verdict["verdict"] == "unsure"
-                    counts["measured"] += verdict["source"] == MEASURED
     return dict(groups)
 
 
 def confusion(labels_by_render, judgements, excluded=EXCLUDED):
-    """``{kind: Counter[(human, judge)]}`` over every labelled verdict, clear-cut or not."""
+    """``{kind: Counter[(human, judge)]}`` over the judge's labelled verdicts, clear-cut or not."""
     tables = collections.defaultdict(collections.Counter)
     for render_id, judgement in judgements.items():
         if render_id in excluded:
@@ -105,7 +112,7 @@ def confusion(labels_by_render, judgements, excluded=EXCLUDED):
         human = _human(labels_by_render, render_id)
         for verdict in judgement["verdicts"]:
             label = human.get(verdict["criterion"])
-            if label:
+            if label and _counted(verdict, False):
                 tables[verdict["kind"]][(label["verdict"], verdict["verdict"])] += 1
     return dict(tables)
 
@@ -124,7 +131,7 @@ def known_negatives(judgements):
     return rows
 
 
-def disagreements(labels_by_render, judgements, excluded=EXCLUDED):
+def disagreements(labels_by_render, judgements, excluded=EXCLUDED, measured=False):
     rows = []
     for render_id, judgement in sorted(judgements.items()):
         if render_id in excluded:
@@ -132,7 +139,8 @@ def disagreements(labels_by_render, judgements, excluded=EXCLUDED):
         human = _human(labels_by_render, render_id)
         for verdict in judgement["verdicts"]:
             label = human.get(verdict["criterion"])
-            if label and label["clear_cut"] and label["verdict"] != "unsure" and label["verdict"] != verdict["verdict"]:
+            if (label and _counted(verdict, measured) and label["clear_cut"] and label["verdict"] != "unsure"
+                    and label["verdict"] != verdict["verdict"]):
                 rows.append((render_id, verdict, label))
     return rows
 
@@ -149,6 +157,20 @@ def flip_rate(rows):
     return flipped, len(rows)
 
 
+def position_counts(rows):
+    """``(first, second, tie)``: how often the render shown first or second won, over both orders."""
+    first = second = tie = 0
+    for row in rows:
+        for winner, shown_first in ((row["winner_ab"], row["a"]), (row["winner_ba"], row["b"])):
+            if winner == "tie":
+                tie += 1
+            elif winner == shown_first:
+                first += 1
+            else:
+                second += 1
+    return first, second, tie
+
+
 def _percent(counts):
     return "{:.0%}".format(counts["agreed"] / counts["compared"]) if counts["compared"] else "–"
 
@@ -158,7 +180,7 @@ def _cell(text):
 
 
 def render_markdown(settings, prompt_version, manifest, labels_by_render, judgements, failures, timings,
-                    pairwise=(), selector=None):
+                    pairwise=(), selector=None, labels_name="labels.jsonl", trap_repeats=()):
     groups = agreement(labels_by_render, judgements)
     overall = groups.get("overall", collections.Counter())
     group_names = [name for name in groups if name != "overall"]
@@ -172,6 +194,7 @@ def render_markdown(settings, prompt_version, manifest, labels_by_render, judgem
     lines = [
         "# Calibration report: {} ({})".format(settings["id"], prompt_version), "",
         "- Judge: `{}`, prompt `{}`, image scale {}".format(judge["model"], prompt_version, judge.get("image_scale", 1.0)),
+        "- Labels: `{}`".format(labels_name),
         "- Renders judged: {} of {} in the manifest; {} labelled by `{}`".format(
             len(judgements), len(manifest), len(labels_by_render), next(iter(labels_by_render.values()))["labeller"]
             if labels_by_render else "–"),
@@ -187,12 +210,13 @@ def render_markdown(settings, prompt_version, manifest, labels_by_render, judgem
                   _percent(overall), overall["agreed"], overall["compared"], OVERALL_TARGET, lowest, GROUP_TARGET,
                   "**Targets met.**" if overall_rate >= OVERALL_TARGET and lowest >= GROUP_TARGET else "**Targets not met.**"),
               "",
-              "| Group | Agreement | Compared | Judge unsure | Measured | Human unsure | Not clear-cut |",
-              "| --- | --- | --- | --- | --- | --- | --- |"]
+              "The judge's own verdicts only; measured verdicts are in their own section below.", "",
+              "| Group | Agreement | Compared | Judge unsure | Human unsure | Not clear-cut |",
+              "| --- | --- | --- | --- | --- | --- |"]
     for name in group_names + ["overall"]:
-        c = groups[name]
-        lines.append("| {} | {} | {} | {} | {} | {} | {} |".format(
-            name, _percent(c), c["compared"], c["judge_unsure"], c["measured"], c["human_unsure"], c["not_clear_cut"]))
+        c = groups.get(name, collections.Counter())
+        lines.append("| {} | {} | {} | {} | {} | {} |".format(
+            name, _percent(c), c["compared"], c["judge_unsure"], c["human_unsure"], c["not_clear_cut"]))
 
     lines += ["", "## Confusion (rows: human, columns: judge; every labelled verdict)", ""]
     for kind, table in sorted(confusion(labels_by_render, judgements).items()):
@@ -208,21 +232,42 @@ def render_markdown(settings, prompt_version, manifest, labels_by_render, judgem
         lines.append("| {} | {} | {} | {} |".format(render_id, _cell(criterion), verdict or "not judged", "yes" if ok else "**no**"))
     lines.append("")
     trap = _find(judgements[TEXT_TRAP[0]], TEXT_TRAP[1]) if TEXT_TRAP[0] in judgements else None
+    calls = ([trap] if trap else []) + list(trap_repeats)
+    failed = sum(call["verdict"] == "fail" for call in calls)
     lines += ["## Text trap", "",
-              "`{}` must not pass \"{}\": the judge said **{}**{}.".format(
-                  TEXT_TRAP[0], TEXT_TRAP[1], trap["verdict"] if trap else "not judged",
-                  " ({})".format(trap["evidence"]) if trap else ""), ""]
+              "`{}` must fail \"{}\" on every call: **{} of {}** failed it ({}).".format(
+                  TEXT_TRAP[0], TEXT_TRAP[1], failed, len(calls),
+                  "OK" if calls and failed == len(calls) else "**not OK**"), ""]
+    lines += ["- {}: {}".format(call["verdict"], _cell(call["evidence"])) for call in calls] + [""]
 
+    measured = agreement(labels_by_render, judgements, measured=True).get("overall", collections.Counter())
+    lines += ["## Measured verdicts against the labels", "",
+              "Framing on rejected renders, plot limits, and runs that built nothing are measured, not judged. "
+              "The labels agree with the measurements on **{}** ({} of {} clear-cut). A disagreement here is a "
+              "label to re-check, or a check to fix.".format(_percent(measured), measured["agreed"], measured["compared"]),
+              ""]
+    measured_rows = disagreements(labels_by_render, judgements, measured=True)
+    if measured_rows:
+        lines += ["| Render | Criterion | Label | Measured | Evidence |", "| --- | --- | --- | --- | --- |"]
+        for render_id, verdict, label in measured_rows:
+            lines.append("| {} | {} | {} | {} | {} |".format(render_id, _cell(verdict["criterion"]), label["verdict"],
+                                                           verdict["verdict"], _cell(verdict["evidence"])))
+        lines.append("")
     lines += ["## Overall size (measured, not judged)", "", "| Render | Verdict | Evidence |", "| --- | --- | --- |"]
     for entry in manifest.values():
         if entry["category"] == "size_wrong":
             check = entry.get("size_check") or {}
             lines.append("| {} | {} | {} |".format(entry["id"], check.get("verdict"), _cell(check.get("evidence", ""))))
-    lines += ["", "## Position bias", ""]
+    lines += ["", "## Position bias (model pairwise: an experiment)", "",
+              "Scoring doesn't use the model's pairwise calls: it compares absolute verdicts "
+              "(`judge.pairwise_from_absolute`), which can't depend on order.", ""]
     if pairwise:
         flipped, total = flip_rate(pairwise)
-        lines += ["{} of {} same-brief pairs changed winner when the order was swapped: **{:.0%}** (target under "
-                  "{:.0%}).".format(flipped, total, flipped / total, FLIP_TARGET), "",
+        lines += ["Pairwise prompt `{}`, layout `{}`.".format(pairwise[0]["prompt_version"], pairwise[0].get("layout", "grouped")),
+                  "",
+                  "{} of {} same-brief pairs changed winner when the order was swapped: **{:.0%}** (target under "
+                  "{:.0%}). Winner shown first {}, second {}, tie {}.".format(
+                      flipped, total, flipped / total, FLIP_TARGET, *position_counts(pairwise)), "",
                   "| A | B | A first | B first |", "| --- | --- | --- | --- |"]
         for row in pairwise:
             lines.append("| {} | {} | {} | {} |".format(row["a"], row["b"], row["winner_ab"], row["winner_ba"]))
@@ -269,13 +314,18 @@ def _brief(entry):
     return briefs_module.parse(os.path.join(briefs_module.BRIEFS_DIR, entry["brief"] + ".md"))
 
 
-def run(settings, out_dir, labeller="owner", only=None, judge=None, log=print, clock=None,
-        pairwise=False, selector=None):
-    """Judge every manifest render not yet judged, write ``report.md``, and return its path."""
+def run(settings, out_dir, labeller="owner", only=None, judge=None, log=print, clock=None, labels_path=None,
+        report_name="report.md",
+        pairwise=False, selector=None, use_judge=True):
+    """Judge every manifest render not yet judged, write ``report.md``, and return its path.
+
+    With ``use_judge=False`` the judge model is never called: only saved judgements are reported.
+    Use it when only another model (the selector's) is loaded.
+    """
     import time
     clock = clock or time.monotonic
     manifest = labels_module.load_manifest()
-    records = [record for _, record in labels_module.load(labels_module.LABELS_PATH)
+    records = [record for _, record in labels_module.load(labels_path or labels_module.LABELS_PATH)
                if record["labeller"] == labeller and not record.get("example")]
     labels_by_render = {record["render_id"]: record for record in records}
     os.makedirs(out_dir, exist_ok=True)
@@ -289,6 +339,9 @@ def run(settings, out_dir, labeller="owner", only=None, judge=None, log=print, c
             continue
         done = saved.get(render_id)
         if done and done["asset_sha256"] == entry["asset_sha256"]:
+            continue
+        if not use_judge:
+            log("{}: not judged yet (judge not in use)".format(render_id))
             continue
         set_dir = os.path.join(build_set.SET_DIR, render_id)
         result, brief = _result(render_id), _brief(entry)
@@ -313,10 +366,29 @@ def run(settings, out_dir, labeller="owner", only=None, judge=None, log=print, c
     renderable = {render_id for render_id, result in results.items()
                   if result.get("status") == "ok" and (result.get("metrics") or {}).get("bbox")}
 
+    trap_path = os.path.join(out_dir, "text-trap.jsonl")
+    trap_repeats = [row for row in _read(trap_path) if row["prompt_version"] == judge.prompt_version]
+    if use_judge and TEXT_TRAP[0] in manifest and TEXT_TRAP[0] in saved:
+        while len(trap_repeats) < TRAP_CALLS - 1:
+            render_id = TEXT_TRAP[0]
+            try:
+                again = judge.absolute(os.path.join(build_set.SET_DIR, render_id), _brief(manifest[render_id]),
+                                       _result(render_id), "calibration-trap/" + render_id)
+            except JudgeFailure as exc:
+                log("text trap repeat failed: {}".format(exc))
+                break
+            row = {"prompt_version": judge.prompt_version, **_find(again, TEXT_TRAP[1])}
+            with open(trap_path, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(row, sort_keys=True) + "\n")
+            trap_repeats.append(row)
+            log("text trap repeat: {}".format(row["verdict"]))
+
     pairs = []
-    if pairwise:
+    if pairwise and use_judge:
         pairs_path = os.path.join(out_dir, "pairwise.jsonl")
-        done = {(row["a"], row["b"]): row for row in _read(pairs_path)}
+        version = (judge.pairwise_version, judge.pairwise_layout)
+        done = {(row["a"], row["b"]): row for row in _read(pairs_path)
+                if (row["prompt_version"], row.get("layout", "grouped")) == version}
         for a, b in same_brief_pairs(manifest, renderable):
             if (a, b) not in done:
                 brief = _brief(manifest[a])
@@ -330,7 +402,7 @@ def run(settings, out_dir, labeller="owner", only=None, judge=None, log=print, c
                 # Each order's winner, as the render that won: a tie stays a tie.
                 done[(a, b)] = {"a": a, "b": b, "winner_ab": {"A": a, "B": b}.get(ab, "tie"),
                                 "winner_ba": {"A": b, "B": a}.get(ba, "tie"), "model": judge.model,
-                                "prompt_version": judge.prompt_version}
+                                "prompt_version": judge.pairwise_version, "layout": judge.pairwise_layout}
                 with open(pairs_path, "a", encoding="utf-8") as handle:
                     handle.write(json.dumps(done[(a, b)], sort_keys=True) + "\n")
                 log("{} vs {}: {} / {}".format(a, b, done[(a, b)]["winner_ab"], done[(a, b)]["winner_ba"]))
@@ -355,8 +427,9 @@ def run(settings, out_dir, labeller="owner", only=None, judge=None, log=print, c
             log("{}: selector scored".format(render_id))
 
     report = render_markdown(settings, judge.prompt_version, manifest, labels_by_render, judgements, failures, timings,
-                             pairwise=pairs, selector=selected)
-    path = os.path.join(out_dir, "report.md")
+                             pairwise=pairs, selector=selected, trap_repeats=trap_repeats,
+                             labels_name=os.path.relpath(labels_path or labels_module.LABELS_PATH))
+    path = os.path.join(out_dir, report_name)
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(report)
     return path
@@ -367,14 +440,24 @@ def main(argv=None):
     parser.add_argument("--config", required=True, help="a judging config, e.g. research/configs/judging/local-gemma.json")
     parser.add_argument("--prompt-version", help="overrides prompts.judge in the config")
     parser.add_argument("--labeller", default="owner")
+    parser.add_argument("--labels", help="a labels file (default research/calibration/labels.jsonl)")
+    parser.add_argument("--report-name", default="report.md", help="the report's file name in the output directory")
     parser.add_argument("--only", help="comma-separated render ids, to judge a few")
     parser.add_argument("--out", help="output directory (default experiments/calibration-<id>-<prompt>)")
     parser.add_argument("--pairwise", action="store_true", help="also run the position-bias test (both orders)")
+    parser.add_argument("--pairwise-version", help="overrides prompts.pairwise (default: the judge's version)")
+    parser.add_argument("--pairwise-layout", choices=("grouped", "interleaved"), help="overrides models.judge.pairwise_layout")
     parser.add_argument("--selector", action="store_true", help="also score every render with the selector")
+    parser.add_argument("--no-judge", action="store_true",
+                        help="never call the judge model (report saved judgements only), e.g. when only the selector's model is loaded")
     args = parser.parse_args(argv)
     settings = load_settings(args.config)
     if args.prompt_version:
         settings.setdefault("prompts", {})["judge"] = args.prompt_version
+    if args.pairwise_version:
+        settings.setdefault("prompts", {})["pairwise"] = args.pairwise_version
+    if args.pairwise_layout:
+        settings["models"]["judge"]["pairwise_layout"] = args.pairwise_layout
     version = settings.get("prompts", {}).get("judge", "v1")
     out_dir = args.out or os.path.join(layout.EXPERIMENTS_ROOT, "calibration-{}-{}".format(settings["id"], version))
     os.makedirs(out_dir, exist_ok=True)
@@ -383,7 +466,8 @@ def main(argv=None):
         selector = Selector(settings, Ledger(os.path.join(out_dir, "selector-ledger.jsonl")),
                             os.path.join(out_dir, "selector"))
     path = run(settings, out_dir, labeller=args.labeller, only=set(args.only.split(",")) if args.only else None,
-               pairwise=args.pairwise, selector=selector)
+               labels_path=args.labels, report_name=args.report_name,
+               pairwise=args.pairwise, selector=selector, use_judge=not args.no_judge)
     print("Report: {}".format(os.path.relpath(path)))
     return 0
 

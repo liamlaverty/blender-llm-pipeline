@@ -1,5 +1,5 @@
 # Victorian corner pub
-Tier: easy
+Tier: medium
 
 A two-storey sandstone corner building with a dark timber pub on the ground floor and a flat roof behind a parapet, for a busy street corner in an Edinburgh-inspired city-building game.
 

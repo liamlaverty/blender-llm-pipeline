@@ -40,8 +40,8 @@ _PLOT = re.compile(r"^(\d+(?:\.\d+)?)\s*m\s*[×x]\s*(\d+(?:\.\d+)?)\s*m\.?$", re
 # "Must not include" wording that describes a plot limit, which the Plot: line measures instead.
 _PLOT_WORDS = re.compile(r"\bplot\b|\bsquare\b|outside the", re.IGNORECASE)
 # The plot limit as most briefs still write it, in "Must not include": measurable as it stands.
-_PLOT_ITEM = re.compile(r"^any part outside (?:the|a) (\d+(?:\.\d+)?)\s*m\s*[×x]\s*(\d+(?:\.\d+)?)\s*m (?:plot|square)$",
-                        re.IGNORECASE)
+_PLOT_ITEM = re.compile(r"^any part outside (?:the|an?) (\d+(?:\.\d+)?)\s*m\s*[×x]\s*(\d+(?:\.\d+)?)\s*m "
+                        r"(?:plot|square|strip)$", re.IGNORECASE)
 # "12 m wide", "8 m tall to the ridge", "36 m to the top of the steeple": a length and what it measures.
 _SIZE_PART = re.compile(r"(\d+(?:\.\d+)?)\s*m\b\s*(across|wide|long|deep|tall|to the)?", re.IGNORECASE)
 _HORIZONTAL_WORDS = ("across", "wide", "long", "deep")
@@ -283,7 +283,7 @@ def plot_warnings(brief):
 
 
 def plot_from_item(item):
-    """``(x, y)`` in metres from an "any part outside the X m × Y m plot" (or "a … square") item, or None."""
+    """``(x, y)`` in metres from an "any part outside the X m × Y m plot" (or "a/an … square/strip") item, or None."""
     match = _PLOT_ITEM.match(item.strip())
     return (float(match.group(1)), float(match.group(2))) if match else None
 

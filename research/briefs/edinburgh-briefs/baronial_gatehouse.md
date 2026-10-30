@@ -14,7 +14,7 @@ Must include:
 - at least four small windows in the front wall
 
 Must not include:
-- any part outside the 16 m × 16 m plot
+- any part outside the 32 m × 16 m plot
 - text, letters, dates or coats of arms made from geometry
 - a ground plane, pavement or road
 - a door, gate or wall filling the archway

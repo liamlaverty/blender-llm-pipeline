@@ -10,7 +10,7 @@ Must include:
 - pale honey-coloured sandstone walls
 - at least eight identical front doors, evenly spaced along the curve
 - three rows of tall sash windows following the curve
-- a chimney stack at regular intervals along the roofline, each topped with a row of round pots
+- a chimney stack at regular intervals along the roofline, each topped with chimney pots
 - a sunken basement area running along the whole front, edged with railings thick enough to see from a distance
 
 Must not include:

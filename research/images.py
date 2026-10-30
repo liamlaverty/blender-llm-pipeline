@@ -72,6 +72,21 @@ def view_blocks(directory, scale=1.0, caption=""):
     return blocks
 
 
+def paired_view_blocks(directory_a, directory_b, scale=1.0):
+    """Content blocks for a comparison: each view of A beside the same view of B, then both small copies."""
+    paths = {"A": view_paths(directory_a), "B": view_paths(directory_b)}
+    blocks = []
+    for direction in DIRECTIONS:
+        for name in ("A", "B"):
+            blocks.append({"type": "text", "text": "Looking {}, asset {}:".format(direction, name)})
+            blocks.append(image_block(on_grey(paths[name][direction], scale)))
+    for name in ("A", "B"):
+        blocks.append({"type": "text", "text": "Asset {} at a quarter of the size, looking {}, as it would appear "
+                                               "in a game:".format(name, SMALL_DIRECTION)})
+        blocks.append(image_block(on_grey(paths[name][SMALL_DIRECTION], SMALL_FACTOR)))
+    return blocks
+
+
 def redact(value):
     """A copy of a request with each image's data replaced by its SHA-256 and size, for transcripts."""
     if isinstance(value, list):
