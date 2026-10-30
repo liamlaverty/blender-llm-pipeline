@@ -21,6 +21,14 @@ def configure_render(samples, resolution=(960, 720), seed=0):
     scene.render.resolution_x, scene.render.resolution_y = resolution
 
 
+def set_view_transform(name):
+    """Colour management. Blender 3.6's default, Filmic, is what the lights were tuned under; with
+    them, "Standard" over-exposes pale palette colours to white (export camera check, 30 Oct 2026)."""
+    view = bpy.context.scene.view_settings
+    view.view_transform = name
+    view.look = "None"
+
+
 def enable_outlines(thickness, crease_angle=135.0):
     scene = bpy.context.scene
     scene.render.use_freestyle = True

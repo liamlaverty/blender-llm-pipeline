@@ -11,6 +11,9 @@ PROJECTIONS = {
     "dimetric": math.degrees(math.atan(0.5)),
     "isometric": math.degrees(math.atan(1.0 / math.sqrt(2.0))),
     "perspective": 35.0,
+    # The game's 2:1 tiles (the export render): a ground square turned 45° is 1 / sin(elevation)
+    # times wider than tall, so 2:1 needs 30°. "dimetric" above is the research renders' angle.
+    "game": 30.0,
 }
 
 # Camera azimuth paired with the compass direction the camera is pointing (+Y is north).

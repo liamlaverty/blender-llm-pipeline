@@ -29,6 +29,7 @@ library. **Nothing under `scripts/` imports this package**, so the harness stays
 | `images.py` | The views on mid-grey, labelled, plus the quarter-size copy, as image blocks |
 | `judge.py` | The judge: absolute (per criterion) and pairwise, from the images alone |
 | `critic.py` | Variant D's critic: up to 5 notes on the previous render, for the rewriter only; `check` runs its sanity check |
+| `export/` | The export render at the game's spec, and its preview (see `export/README.md`) |
 | `select.py` | The selector: picks one run per loop, with its own model and prompt |
 | `score.py` | Selects and scores an experiment's finished loops after the fact |
 | `rerender.py` | Re-renders runs cut by the old fixed-distance camera, for scoring; originals untouched |

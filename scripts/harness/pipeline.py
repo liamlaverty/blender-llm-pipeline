@@ -31,29 +31,8 @@ def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
     ``metrics`` is filled in as each measurement becomes available, so a run that fails part-way
     still reports what was measured before the failure.
     """
-    # 1. Clear scene.
-    scene.clear_scene()
-
-    # 2. Build materials from PALETTE.
-    palette = {
-        name: materials.make_toon_material(name, colour)
-        for name, colour in module.PALETTE.items()
-    }
-
-    # 3. Run build() — camera/lights do not exist yet, so the asset cannot touch them.
-    try:
-        module.build(palette)
-    except BaseException as exc:  # including SystemExit from a stray exit() call
-        raise BuildError("build() raised {}: {}".format(type(exc).__name__, exc)) from exc
-    built = list(bpy.context.scene.objects)
-    metrics["object_count"], metrics["bbox"], metrics["bounds"] = measure.scene_extent(built)
-    metrics["polygon_count"] = measure.polygon_count(built)
-    if metrics["polygon_count"] > settings.MAX_POLYGONS:
-        raise BuildError(
-            "build() created {:,} polygons; the limit is {:,}. Outline rendering slows sharply "
-            "with edge count, so use fewer or simpler objects (spheres and cylinders are the "
-            "costliest).".format(metrics["polygon_count"], settings.MAX_POLYGONS)
-        )
+    # 1–3. Clear the scene, make the materials and run build().
+    built = build_scene(module, metrics)
 
     # 4. Focus empty.
     bpy.ops.object.empty_add(location=(0.0, 0.0, config["focus_height"]))
@@ -92,3 +71,31 @@ def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
         "views": [os.path.relpath(rendered[name], output_dir) for name in VIEW_ORDER],
         "blend": runs.BLEND_FILENAME,
     }
+
+
+def build_scene(module, metrics):
+    """Clear the scene, turn ``PALETTE`` into materials, run ``build()``; return the objects built.
+
+    Shared by the research render and the export render. ``metrics`` gets the object count, size,
+    bounds and polygon count. Raises BuildError if build() raises or builds too much.
+    """
+    scene.clear_scene()
+    palette = {
+        name: materials.make_toon_material(name, colour)
+        for name, colour in module.PALETTE.items()
+    }
+    # Camera and lights do not exist yet, so the asset cannot touch them.
+    try:
+        module.build(palette)
+    except BaseException as exc:  # including SystemExit from a stray exit() call
+        raise BuildError("build() raised {}: {}".format(type(exc).__name__, exc)) from exc
+    built = list(bpy.context.scene.objects)
+    metrics["object_count"], metrics["bbox"], metrics["bounds"] = measure.scene_extent(built)
+    metrics["polygon_count"] = measure.polygon_count(built)
+    if metrics["polygon_count"] > settings.MAX_POLYGONS:
+        raise BuildError(
+            "build() created {:,} polygons; the limit is {:,}. Outline rendering slows sharply "
+            "with edge count, so use fewer or simpler objects (spheres and cylinders are the "
+            "costliest).".format(metrics["polygon_count"], settings.MAX_POLYGONS)
+        )
+    return built

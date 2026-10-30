@@ -49,25 +49,7 @@ def launch(asset_path, run_dir, samples=None, quality=None, projection=None, azi
     if os.path.exists(runs.result_path(run_dir)):
         raise ValueError("{} already holds a result; run directories are immutable".format(run_dir))
 
-    blender = blender or blender_executable()
-    env = dict(os.environ)
-    container = None
-    if os.path.basename(blender) == "blender-docker":
-        # Killing the docker CLI leaves its container running, so name it to remove it on timeout.
-        container = "blender-llm-{}".format(uuid.uuid4().hex[:12])
-        env["BLENDER_DOCKER_NAME"] = container
-
-    command = [
-        blender,
-        *BLENDER_FLAGS,
-        "--python",
-        RUN_ASSET,
-        "--",
-        "--asset",
-        str(asset_path),
-        "--out",
-        run_dir,
-    ]
+    script_args = ["--asset", str(asset_path), "--out", run_dir]
     for flag, value in (
         ("--quality", quality),
         ("--samples", samples),
@@ -77,8 +59,46 @@ def launch(asset_path, run_dir, samples=None, quality=None, projection=None, azi
         ("--name", name),
     ):
         if value is not None:
-            command += [flag, str(value)]
+            script_args += [flag, str(value)]
 
+    process, output, timed_out, duration, command = run_blender(
+        RUN_ASSET, script_args, os.path.join(run_dir, runs.LOG_FILENAME), blender, timeout)
+
+    if not os.path.exists(runs.result_path(run_dir)):
+        tail = "\n".join(output.splitlines()[-_LOG_TAIL_LINES:])
+        result = runs.new_result(name or runs.asset_name(asset_path))
+        result["iteration"] = iteration
+        result["duration_s"] = duration
+        if timed_out:
+            result["status"] = "timeout"
+            reason = "Killed after the {}s timeout.".format(timeout)
+        else:
+            result["status"] = "render_error"
+            reason = "Blender exited with code {} without writing {}.".format(
+                process.returncode, runs.RESULT_FILENAME
+            )
+        result["traceback"] = "{} Last lines of {}:\n{}".format(reason, runs.LOG_FILENAME, tail)
+        runs.write_result(run_dir, result)
+    return subprocess.CompletedProcess(command, process.returncode, output)
+
+
+def run_blender(script, script_args, log_path, blender=None, timeout=None):
+    """Run ``script`` in a fresh Blender with the harness flags; return ``(process, output, timed_out,
+    duration, command)``.
+
+    Blender's stdout and stderr, combined, are written to ``log_path`` (which must not exist). After
+    ``timeout`` seconds Blender is killed, and its container too when ``blender`` is
+    ``scripts/blender-docker``.
+    """
+    blender = blender or blender_executable()
+    env = dict(os.environ)
+    container = None
+    if os.path.basename(blender) == "blender-docker":
+        # Killing the docker CLI leaves its container running, so name it to remove it on timeout.
+        container = "blender-llm-{}".format(uuid.uuid4().hex[:12])
+        env["BLENDER_DOCKER_NAME"] = container
+
+    command = [blender, *BLENDER_FLAGS, "--python", script, "--", *script_args]
     started = time.monotonic()
     process = subprocess.Popen(
         command,
@@ -99,25 +119,9 @@ def launch(asset_path, run_dir, samples=None, quality=None, projection=None, azi
         output, _ = process.communicate()
     duration = round(time.monotonic() - started, 2)
 
-    with open(os.path.join(run_dir, runs.LOG_FILENAME), "x") as log:
+    with open(log_path, "x") as log:
         log.write(output)
-
-    if not os.path.exists(runs.result_path(run_dir)):
-        tail = "\n".join(output.splitlines()[-_LOG_TAIL_LINES:])
-        result = runs.new_result(name or runs.asset_name(asset_path))
-        result["iteration"] = iteration
-        result["duration_s"] = duration
-        if timed_out:
-            result["status"] = "timeout"
-            reason = "Killed after the {}s timeout.".format(timeout)
-        else:
-            result["status"] = "render_error"
-            reason = "Blender exited with code {} without writing {}.".format(
-                process.returncode, runs.RESULT_FILENAME
-            )
-        result["traceback"] = "{} Last lines of {}:\n{}".format(reason, runs.LOG_FILENAME, tail)
-        runs.write_result(run_dir, result)
-    return subprocess.CompletedProcess(command, process.returncode, output)
+    return process, output, timed_out, duration, command
 
 
 def new_run(asset_path, runs_root=paths.RUNS_DIR, name=None, **launch_kwargs):
