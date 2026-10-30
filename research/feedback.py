@@ -29,6 +29,8 @@ def framing_hint(result):
         return None
     if not metrics.get("bounds"):
         return "Nothing was built: the scene is empty."
+    if (result.get("render") or {}).get("auto_frame"):
+        return _auto_frame_hint(metrics, coverage)
     ortho, focus = framing.suggested_frame(*_measured_extent(metrics["bounds"]))
     suggestion = "For the asset's measured size, about ortho_scale {:g} and focus_height {:g}.".format(ortho, focus)
     if metrics.get("clipped"):
@@ -38,6 +40,18 @@ def framing_hint(result):
     if coverage >= 0.9:
         return "The asset covers {:.0%} of the image: it overflows the frame. {}".format(coverage, suggestion)
     return "Framing is fine (coverage {:.0%}, nothing clipped).".format(coverage)
+
+
+def _auto_frame_hint(metrics, coverage):
+    """With the frame set from the measured size, a framing failure is about the asset's shape."""
+    if metrics.get("clipped"):
+        return ("The asset runs off the edge of the frame even though the frame was set from its measured size. "
+                "Look for a part far below the ground or far from the rest.")
+    if coverage <= 0.05:
+        return ("The frame was set from the asset's measured size, but the asset covers only {:.1%} of it: it's "
+                "mostly empty space. Make thin parts chunkier, bring spread-out parts closer together, or remove "
+                "a stray part far from the rest, which widens the frame.".format(coverage))
+    return "Framing is automatic and fine (coverage {:.0%}, nothing clipped).".format(coverage)
 
 
 def _traceback_tail(traceback):

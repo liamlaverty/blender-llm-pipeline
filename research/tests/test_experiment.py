@@ -164,3 +164,16 @@ def test_cli_dry_run_and_status(blender_path, tmp_path, monkeypatch, capsys):
     assert experiment.main(["run", str(path), "--dry-run"]) == 0
     assert experiment.main(["status", str(path)]) == 0
     assert capsys.readouterr().out.strip().endswith("dry-9a: 1/1 loops finished, $0.00 of $1.00 spent")
+
+
+def test_experiment_loops_frame_automatically(tmp_path, monkeypatch):
+    seen = []
+    real = harness_loop.runner.new_run
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs.get("auto_frame"))
+        return real(*args, **kwargs)
+    monkeypatch.setattr(harness_loop.runner, "new_run", spy)
+    _run(tmp_path, _config(), experiment.dry_factory, blender=NO_BLENDER)
+    assert seen and all(seen), "every research render is framed from its measured size"
+

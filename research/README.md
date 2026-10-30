@@ -97,6 +97,10 @@ with `"briefs": "all"` runs the Edinburgh set without re-running the top-level b
 top level never picks up a subdirectory's briefs. `score` reads it from the experiment's saved
 config. Check a set with `python -m research.briefs check research/briefs/edinburgh-briefs`.
 
+Research renders are **framed automatically** from the asset's measured size (`--auto-frame`), not
+from the `ortho_scale` and `focus_height` the model writes: before this, the model's own frame was
+the main cause of rejected runs. The v2 prompts tell the model so.
+
 A run is **accepted** when it renders, is framed (coverage 5–90%, nothing clipped) and, if the brief
 has a plot, stays inside it (`checks.accepted`). An asset outside its plot is a rejected run,
 however good it looks: the search policy reverts from it, the selector never picks it, and the

@@ -151,6 +151,9 @@ def run_experiment(config, factory, experiments_root=None, runs_root=None, blend
             config["iterations"],
             rewrite=factory(loop_config),
             accept=functools.partial(checks.accepted, brief=brief),
+            # Frame from the measured size: the model's own CONFIG frame was the main cause of
+            # rejected runs in every local run before export-17.0.
+            auto_frame=True,
             stop_on_accept=False,
             max_consecutive_failures=None,
             runs_root=current.runs_root,

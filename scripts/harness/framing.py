@@ -31,6 +31,20 @@ def suggested_frame(width, depth, height):
     return round(ortho, 2), round(height / 2, 2)
 
 
+def frame_for_bounds(bounds):
+    """``(ortho_scale, focus_height)`` from measured bounds: the framing rule, applied automatically.
+
+    The camera orbits the origin, so the rule is applied to the smallest origin-centred box that
+    holds the bounds: an off-centre asset gets the wider frame it needs. The height runs from the
+    lower of the ground and the asset's lowest point, so a part below ground stays in frame.
+    """
+    (min_x, min_y, min_z), (max_x, max_y, max_z) = bounds
+    width, depth = 2 * max(abs(min_x), abs(max_x)), 2 * max(abs(min_y), abs(max_y))
+    low = min(min_z, 0.0)
+    ortho, half = suggested_frame(width, depth, max_z - low)
+    return ortho, round(low + half, 2)
+
+
 def camera_range(bounds, focus_height):
     """Return ``(distance, clip_end)`` so the whole asset sits between the camera and its far clip.
 

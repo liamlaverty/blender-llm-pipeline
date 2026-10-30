@@ -56,7 +56,7 @@ def default_render(asset_path, runs_root, name, result):
     settings = result.get("render") or {}
     return runner.new_run(asset_path, runs_root, name, samples=settings.get("samples"),
                           projection=settings.get("projection"), azimuth_offset=settings.get("azimuth_offset"),
-                          iteration=result.get("iteration"))
+                          iteration=result.get("iteration"), auto_frame=bool(settings.get("auto_frame")))
 
 
 def rerender_experiment(experiment_dir, render=default_render, runs_root=RUNS_ROOT, log=print):

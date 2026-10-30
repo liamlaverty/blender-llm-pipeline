@@ -538,3 +538,15 @@ def test_a_run_outside_its_plot_is_reverted_and_logged_as_rejected(tmp_path):
     assert "# inside version" in turn and "# outside version" not in turn, "reverted to the run inside its plot"
     assert "2: ok — rendered, not accepted: outside the plot" in turn
     assert "0.5 m past the east edge" in turn
+
+
+def test_framing_hint_with_an_automatic_frame_is_about_the_shape():
+    from research import feedback
+    result = {"status": "ok", "render": {"auto_frame": True},
+              "metrics": {"alpha_coverage": 0.02, "clipped": False, "bounds": [[-30, -3, 0], [30, 3, 90]]}}
+    hint = feedback.framing_hint(result)
+    assert "mostly empty space" in hint and "ortho_scale" not in hint
+    fine = dict(result, metrics=dict(result["metrics"], alpha_coverage=0.3))
+    assert feedback.framing_hint(fine).startswith("Framing is automatic and fine")
+    assert "ortho_scale" in feedback.framing_hint(dict(result, render={})), "without it, the advice is unchanged"
+

@@ -34,7 +34,10 @@ ${toon_cube}
   size runs along X, the second along Y, both centred on the origin. **An asset with any part
   outside its plot is rejected, however good it looks**, so check the outermost parts with
   `bounds` before you finish.
-- Set `CONFIG` so the asset is framed: use the framing rule (rule 8) with the asset's real size.
+- Framing is automatic: each render is framed from the asset's measured size by rule 8's formula,
+  so leave `ortho_scale` and `focus_height` out of `CONFIG`. A bigger asset is drawn at a coarser
+  scale, so it needs chunkier details (rule 8's detail limit). A stray part far from the rest
+  widens the frame and shrinks everything else.
 - Don't spell out words, letters or numbers with geometry.
 </style>
 

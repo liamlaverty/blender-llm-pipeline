@@ -63,6 +63,12 @@ def _parse_args():
         default=AZIMUTH_OFFSET_DEFAULT,
         dest="azimuth_offset",
     )
+    parser.add_argument(
+        "--auto-frame",
+        action="store_true",
+        dest="auto_frame",
+        help="Frame from the asset's measured size, not its CONFIG ortho_scale and focus_height.",
+    )
     parser.add_argument("--iteration", type=int, help="Loop iteration number, for result.json.")
     parser.add_argument("--name", help="Asset name for result.json; defaults to the file's name.")
     return parser.parse_args(cli.script_argv())
@@ -89,6 +95,7 @@ def main():
         "projection": args.projection,
         "samples": samples,
         "azimuth_offset": args.azimuth_offset,
+        "auto_frame": args.auto_frame,
     }
     started = time.monotonic()
 
@@ -120,6 +127,7 @@ def main():
                 projection=args.projection,
                 samples=samples,
                 azimuth_offset=args.azimuth_offset,
+                auto_frame=args.auto_frame,
             )
         except BuildError:
             result["status"] = "build_error"

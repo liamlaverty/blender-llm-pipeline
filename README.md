@@ -37,7 +37,7 @@ python scripts/harness/runner.py --asset workspace/toon_house.py --quality fast
 # ok  5.26s  coverage=0.2657 objects=62 polygons=412 bbox=[6.7, 6.7, 3.9]  runs/toon-house/20261028T150149Z-000
 ```
 
-It takes `--quality`, `--samples`, `--projection` and `--azimuth-offset` (below), plus `--runs-root` to put runs
+It takes `--quality`, `--samples`, `--projection`, `--azimuth-offset` and `--auto-frame` (below), plus `--runs-root` to put runs
 somewhere other than `runs/`. Set `BLENDER` to choose the binary; `BLENDER=scripts/blender-docker`
 renders in the container. The exit code is 0 when the run's status is `ok`, otherwise 1, and the
 traceback is printed.
@@ -82,6 +82,7 @@ Called directly, there is no `blender.log` (only the launcher can capture Blende
 | `--quality` | `final` | `fast` (16 samples) for iterating, `final` (128) for results worth keeping. Only the sample count differs, with the same seed and resolution, so a fast render is a faithful preview |
 | `--samples` | *(from `--quality`)* | Exact Cycles sample count, overriding `--quality` |
 | `--azimuth-offset` | `45` | Degrees added to each cardinal angle. `0` looks straight down an axis and shows only two faces; `45` gives the three-quarter view |
+| `--auto-frame` | off | Frame from the asset's measured size (the framing rule, `framing.frame_for_bounds`), not its `CONFIG` `ortho_scale` and `focus_height`. `result.json` records the frame used, and the asset's own under `config.requested`. Research experiments always use it |
 
 Outline width and framing are not flags. They belong to the asset, in its `CONFIG`.
 

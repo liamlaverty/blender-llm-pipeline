@@ -39,7 +39,7 @@ def blender_executable():
 
 
 def launch(asset_path, run_dir, samples=None, quality=None, projection=None, azimuth_offset=None,
-           iteration=None, name=None, blender=None, timeout=None):
+           iteration=None, name=None, blender=None, timeout=None, auto_frame=False):
     """Render ``asset_path`` into the existing, empty ``run_dir``; return the completed process.
 
     The process's stdout holds stdout and stderr combined, exactly as written to blender.log.
@@ -60,6 +60,8 @@ def launch(asset_path, run_dir, samples=None, quality=None, projection=None, azi
     ):
         if value is not None:
             script_args += [flag, str(value)]
+    if auto_frame:
+        script_args.append("--auto-frame")
 
     process, output, timed_out, duration, command = run_blender(
         RUN_ASSET, script_args, os.path.join(run_dir, runs.LOG_FILENAME), blender, timeout)
@@ -166,6 +168,8 @@ def main():
     parser.add_argument("--samples", type=int, help="Exact sample count; overrides --quality.")
     parser.add_argument("--projection")
     parser.add_argument("--azimuth-offset", type=float, dest="azimuth_offset")
+    parser.add_argument("--auto-frame", action="store_true", dest="auto_frame",
+                        help="Frame from the asset's measured size, not its CONFIG.")
     args = parser.parse_args()
 
     run_dir = new_run(
@@ -175,6 +179,7 @@ def main():
         quality=args.quality,
         projection=args.projection,
         azimuth_offset=args.azimuth_offset,
+        auto_frame=args.auto_frame,
     )
     result = runs.read_result(run_dir)
     print(summary(run_dir, result))

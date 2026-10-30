@@ -25,14 +25,22 @@ class BuildError(Exception):
 
 
 def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
-        samples=settings.QUALITY_SAMPLES[QUALITY_DEFAULT], azimuth_offset=AZIMUTH_OFFSET_DEFAULT):
+        samples=settings.QUALITY_SAMPLES[QUALITY_DEFAULT], azimuth_offset=AZIMUTH_OFFSET_DEFAULT,
+        auto_frame=False):
     """Render one asset through the full pipeline and return its outputs, relative to output_dir.
 
     ``metrics`` is filled in as each measurement becomes available, so a run that fails part-way
     still reports what was measured before the failure.
+
+    With ``auto_frame``, ``ortho_scale`` and ``focus_height`` come from the measured bounds
+    (``framing.frame_for_bounds``), not the asset's ``CONFIG``. ``config`` is updated in place with
+    the frame used, and the asset's own values are kept under ``config["requested"]``.
     """
     # 1–3. Clear the scene, make the materials and run build().
     built = build_scene(module, metrics)
+    if auto_frame and metrics["bounds"]:
+        config["requested"] = {"ortho_scale": config["ortho_scale"], "focus_height": config["focus_height"]}
+        config["ortho_scale"], config["focus_height"] = framing.frame_for_bounds(metrics["bounds"])
 
     # 4. Focus empty.
     bpy.ops.object.empty_add(location=(0.0, 0.0, config["focus_height"]))

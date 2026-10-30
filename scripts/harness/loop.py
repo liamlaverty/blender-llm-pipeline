@@ -128,7 +128,7 @@ def run_loop(asset_path, iterations, rewrite=noop_rewriter, accept=default_accep
              runs_root=paths.RUNS_DIR, assets_root=paths.ASSETS_DIR, publish_winner=True,
              samples=None, timeout=settings.ITERATION_TIMEOUT, final=True, final_samples=None,
              final_timeout=settings.FINAL_TIMEOUT, blender=None, log=print, observe=None,
-             select_winner=None):
+             select_winner=None, auto_frame=False):
     """Run up to ``iterations`` rewrite → render cycles and return an ``Outcome``.
 
     Iterations render at the "fast" preset unless ``samples`` is given. The loop stops early on the
@@ -166,6 +166,7 @@ def run_loop(asset_path, iterations, rewrite=noop_rewriter, accept=default_accep
                 iteration=index,
                 blender=blender,
                 timeout=timeout,
+                auto_frame=auto_frame,
             )
             result = runs.read_result(run_dir)
             iteration = Iteration(index, run_dir, result)
@@ -191,7 +192,7 @@ def run_loop(asset_path, iterations, rewrite=noop_rewriter, accept=default_accep
     published = None
     if winner and publish_winner and not stopped:
         if final:
-            final_run = _render_final(winner, asset, runs_root, final_samples, final_timeout, blender)
+            final_run = _render_final(winner, asset, runs_root, final_samples, final_timeout, blender, auto_frame)
             log("[final] {}".format(runner.summary(final_run.run_dir, final_run.result)))
             if accept(final_run.result):
                 published = publish(final_run.run_dir, assets_root, asset)
@@ -202,7 +203,7 @@ def run_loop(asset_path, iterations, rewrite=noop_rewriter, accept=default_accep
     return Outcome(history, winner, final_run, stop_reason, published)
 
 
-def _render_final(winner, asset, runs_root, samples, timeout, blender):
+def _render_final(winner, asset, runs_root, samples, timeout, blender, auto_frame=False):
     """Re-render the winner's exact source once at final quality, into a run of its own."""
     run_dir = runner.new_run(
         os.path.join(winner.run_dir, runs.SOURCE_FILENAME),
@@ -213,6 +214,7 @@ def _render_final(winner, asset, runs_root, samples, timeout, blender):
         iteration=winner.index,
         blender=blender,
         timeout=timeout,
+        auto_frame=auto_frame,
     )
     return Iteration(winner.index, run_dir, runs.read_result(run_dir))
 
