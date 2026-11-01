@@ -1,0 +1,40 @@
+{
+  "id": "local-gemma-select-qwen-judge",
+  "provider": {
+    "base_url": "http://127.0.0.1:1234",
+    "api_key": "lm-studio",
+    "timeout_s": 3600
+  },
+  "models": {
+    "judge": {
+      "model": "qwen/qwen3.8-27b",
+      "thinking": "disabled",
+      "max_tokens": 4000,
+      "image_scale": 1.0
+    },
+    "selector": {
+      "model": "google/gemma-4-26b-a4b-qat",
+      "thinking": "disabled",
+      "max_tokens": 4000,
+      "image_scale": 1.0
+    }
+  },
+  "prompts": {
+    "judge": "v5",
+    "selector": "v2"
+  },
+  "prices": {
+    "google/gemma-4-26b-a4b-qat": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "qwen/qwen3.8-27b": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0,
+      "cache_write": 0
+    }
+  }
+}
