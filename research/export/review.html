@@ -231,7 +231,7 @@ table.criteria tfoot td { font-weight: var(--font-bold); font-family: var(--font
 
 <div class="empty-state" id="empty" hidden>
   <p>No candidates loaded</p>
-  <p><code>python -m research.export.candidates experiments/&lt;id&gt; experiments/&lt;id&gt;</code><br>
+  <p><code>python -m research.export.candidates experiments/&lt;id&gt; experiments/&lt;id&gt; [--set &lt;name&gt;]</code><br>
      then serve the repo root: <code>python -m http.server 8000</code></p>
   <small id="empty-detail"></small>
 </div>
@@ -258,7 +258,7 @@ table.criteria tfoot td { font-weight: var(--font-bold); font-family: var(--font
         <button type="button" class="button" id="import">Import</button>
         <input type="file" id="import-file" accept=".jsonl,.json,.txt" hidden>
         <span class="warning" id="storage-warning" hidden>This browser can't save decisions: export before closing.</span>
-        <span class="hint">✓ approved · ✗ rejected · decisions are saved in this browser; export them for research.export.pack</span>
+        <span class="hint">✓ approved · ✗ rejected · decisions are saved in this browser, per set; export them for research.export.pack</span>
       </div>
     </div>
 

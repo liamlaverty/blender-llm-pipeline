@@ -21,7 +21,7 @@
     }
   },
   "prompts": {
-    "rewriter": "local-v2"
+    "rewriter": "local-v3"
   },
   "prices": {
     "google/gemma-4-26b-a4b-qat": {

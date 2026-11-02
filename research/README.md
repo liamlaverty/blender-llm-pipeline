@@ -153,8 +153,12 @@ instead of the Claude API, at no cost:
   prompt `local-v2`, which asks for a plan line and one python block instead of JSON.
 
 Rewriter prompts `v1` and `local-v1` were retired with the assetkit additions (30 Oct 2026): they
-describe the old API, so the rewriter refuses them. Use `v2` or `local-v2` under a new experiment
-id. Runs made before then may not re-render (`research.rerender`), because their `asset.py` uses
+describe the old API, so the rewriter refuses them. Use `v3` or `local-v3` under a new experiment
+id (`v2` and `local-v2` still run, for comparison with the runs made with them).
+
+Rewriter prompts `v3` and `local-v3` (2 Nov 2026) are v2 plus one rule: the main front and entrance
+go on the −Y (south) face, the one the game's first rotation shows. Built with v2, fronts often
+faced north. `v3` is the default when a config names no rewriter prompt. Runs made before then may not re-render (`research.rerender`), because their `asset.py` uses
 names or arguments that `assetkit` no longer has; their saved images still score as before.
 
 See `configs/local-qwen-*.json` and `configs/judging/local-gemma.json`. Load **one model at a

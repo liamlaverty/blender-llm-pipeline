@@ -1,9 +1,10 @@
 """Build a pack for the game from a person's approvals: separate PNGs and ``manifest.json``.
 
-    BLENDER=scripts/blender-docker python -m research.export.pack --approvals approvals.jsonl [--version 2026-11-01]
+    BLENDER=scripts/blender-docker python -m research.export.pack --approvals approvals.jsonl [--version 2026-11-01] [--set <name>]
 
 ``approvals.jsonl`` comes from the review page's "Export" (``review.html``); nothing else writes
-one. Each approved run must still be in the staged review data (``export/staging/``), and its
+one. Each approved run must still be in the staged review data (``export/staging/``, or
+``export/staging/<name>/`` for a set staged with ``--set <name>``), and its
 ``asset.py`` must be byte-for-byte what was approved (SHA-256), or the pack is refused. Rejected
 briefs ship nothing.
 
@@ -190,9 +191,10 @@ def main(argv=None):
     parser.add_argument("--approvals", required=True, help="approvals.jsonl, exported from the review page")
     parser.add_argument("--version", default=datetime.datetime.now().strftime("%Y-%m-%d-%H%M"),
                         help="the pack's version and directory name (default: now)")
+    candidates.add_set_argument(parser)
     args = parser.parse_args(argv)
     try:
-        path = build(args.approvals, args.version)
+        path = build(args.approvals, args.version, staging_dir=candidates.staging_dir(args.set_name))
     except PackError as exc:
         for problem in exc.problems:
             print("refused  " + problem)

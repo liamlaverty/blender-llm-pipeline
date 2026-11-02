@@ -1,13 +1,13 @@
 """Stage candidates for review: export-render every accepted run at the game's spec.
 
-    BLENDER=scripts/blender-docker python -m research.export.stage experiments/<a> experiments/<b> [--selected-only]
+    BLENDER=scripts/blender-docker python -m research.export.stage experiments/<a> experiments/<b> [--selected-only] [--set <name>]
 
 Builds the review data (``candidates.py``), then renders each accepted run (or only the selected
 ones) with the export render, at the n × n footprint its brief's plot gives, into
 ``export/staging/renders/``, with a tile-grid ``preview.png``. Each render is recorded in
 ``export/staging/exports.json`` against its run, the SHA-256 of its ``asset.py`` and the spec's
 hash, so a second run skips what's already staged. The review data is rebuilt at the end, so
-the page can show the game view.
+the page can show the game view. With ``--set <name>``, all of it goes in ``export/staging/<name>/``.
 """
 
 import argparse
@@ -84,9 +84,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m research.export.stage", description=__doc__.splitlines()[0])
     parser.add_argument("experiment_dir", nargs="+")
     parser.add_argument("--selected-only", action="store_true", help="stage only the selector's choices")
+    candidates.add_set_argument(parser)
     args = parser.parse_args(argv)
-    path = stage(args.experiment_dir, selected_only=args.selected_only)
-    print("{} rebuilt with the staged exports".format(os.path.relpath(path, os.getcwd())))
+    path = stage(args.experiment_dir, staging_dir=candidates.staging_dir(args.set_name), selected_only=args.selected_only)
+    print("{} rebuilt with the staged exports; open {}".format(os.path.relpath(path, os.getcwd()),
+                                                               candidates.review_url(args.set_name)))
     return 0
 
 

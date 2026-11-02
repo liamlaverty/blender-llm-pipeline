@@ -1,7 +1,7 @@
 // Run by test_export_candidates.py: exercises review.js's pure helpers on a candidates file and
 // prints JSON for Python to check.
-import { allRuns, builderStats, canApprove, comparison, decide, defaultFocus, emptyState, exportApprovals, importApprovals,
-         judgesIn, passCount, statusGroup } from "../export/review.js";
+import { allRuns, approvalsFileName, builderStats, canApprove, comparison, dataPath, decide, defaultFocus, emptyState,
+         exportApprovals, importApprovals, judgesIn, passCount, setFromSearch, statusGroup, storageKey } from "../export/review.js";
 
 const data = JSON.parse(process.argv[2]);
 const brief = data.briefs[0];
@@ -16,6 +16,8 @@ const reloaded = emptyState();
 const counts = importApprovals(exported + "not json\n" + JSON.stringify({ brief_id: "nope", decision: "reject" }) + "\n", reloaded, data);
 const rejected = emptyState();
 decide(rejected, data, brief, null, null, "none good enough", "2026-11-01T11:00:00.000Z");
+const throws = (search) => { try { setFromSearch(search); return false; } catch { return true; } };
+const setRow = (search) => { const set = setFromSearch(search); return [set, dataPath(set), storageKey(set), approvalsFileName(set)]; };
 const outside = allRuns(brief.builders[0]).find((run) => run.status === "outside_plot");
 
 console.log(JSON.stringify({
@@ -28,5 +30,7 @@ console.log(JSON.stringify({
   columns: table.columns.map((c) => [c.builder, c.judge]),
   first_row: table.rows[0].cells.map((cell) => cell.verdict),
   totals: table.totals,
+  sets: { default: setRow("?brief=x"), named: setRow("?set=old-town&view=game"),
+          bad: ["?set=renders", "?set=../x", "?set=Old"].map(throws) },
   pass_count: passCount({ verdicts: [{ verdict: "pass" }, { verdict: "fail" }] }),
 }));

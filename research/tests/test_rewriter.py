@@ -290,6 +290,15 @@ def test_retired_prompts_are_refused(tmp_path, version, replacement):
         _rewriter(tmp_path, [], prompts={"rewriter": version})
 
 
+@pytest.mark.parametrize("version", ["v3", "local-v3"])
+def test_v3_puts_the_front_on_the_south_face(version):
+    from research.rewriter import system_prompt
+    text = system_prompt(version)
+    assert "The front faces south, towards −Y" in text and "y = -WALL_HALF" in text
+    assert text.replace(text[text.index("- **The front faces south"):text.index("- Centre the asset")], "") == \
+        system_prompt(version.replace("3", "2")), "v3 is v2 plus the front rule, nothing else"
+
+
 def test_a_plot_overflow_is_said_plainly(tmp_path):
     from research import briefs, feedback
     brief = briefs.parse(str(Path(REPO_ROOT) / "research" / "briefs" / "small-town-briefs" / "art_deco_house.md"))

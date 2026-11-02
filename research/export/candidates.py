@@ -2,7 +2,9 @@
 
     python -m research.export.candidates experiments/local-qwen-game-small-town experiments/local-gemma-game-small-town
 
-Writes ``export/staging/candidates.json``, which ``research/export/review.html`` reads. For each
+Writes ``export/staging/candidates.json``, which ``research/export/review.html`` reads; with
+``--set <name>``, ``export/staging/<name>/candidates.json``, which the page opens with
+``?set=<name>``, so each brief set keeps its own review data and approvals. For each
 brief, and each experiment (named after its rewriter model), it records:
 - every iteration's run: its status (accepted, outside the plot, framing, or the build error), its
   four views, its measured size and the SHA-256 of its ``asset.py``;
@@ -20,6 +22,7 @@ import collections
 import hashlib
 import json
 import os
+import re
 import sys
 
 from harness import runs
@@ -31,6 +34,27 @@ from research.ledger import Ledger
 STAGING_DIR = os.path.join(REPO_ROOT, "export", "staging")
 CANDIDATES_FILE = "candidates.json"
 EXPORTS_FILE = "exports.json"  # run_dir -> its staged export (research.export.stage)
+SET_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+RESERVED_SET_NAMES = {"renders"}  # research.export.stage's renders sit beside the default set's data
+
+
+def staging_dir(set_name=None):
+    """``export/staging/``, or ``export/staging/<set_name>/`` for a named set (``--set``, the page's ``?set=``)."""
+    if set_name is None:
+        return STAGING_DIR
+    if not SET_NAME.match(set_name) or set_name in RESERVED_SET_NAMES:
+        raise ValueError("a set name is lower-case letters, digits, '-' and '_', and not {}: {!r}".format(
+            " or ".join(sorted(RESERVED_SET_NAMES)), set_name))
+    return os.path.join(STAGING_DIR, set_name)
+
+
+def review_url(set_name=None):
+    return "http://localhost:8000/research/export/review.html" + ("?set=" + set_name if set_name else "")
+
+
+def add_set_argument(parser):
+    parser.add_argument("--set", dest="set_name", metavar="NAME",
+                        help="keep this set's review data in export/staging/NAME/ (the page's ?set=NAME)")
 
 
 def model_name(model):
@@ -176,11 +200,11 @@ def build(experiment_dirs, out_dir=STAGING_DIR):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m research.export.candidates", description=__doc__.splitlines()[0])
     parser.add_argument("experiment_dir", nargs="+")
-    parser.add_argument("--out", default=STAGING_DIR)
+    add_set_argument(parser)
     args = parser.parse_args(argv)
-    path = build(args.experiment_dir, args.out)
-    print("{} (open http://localhost:8000/research/export/review.html with `python -m http.server 8000` "
-          "running from the repo root)".format(os.path.relpath(path, os.getcwd())))
+    path = build(args.experiment_dir, staging_dir(args.set_name))
+    print("{} (open {} with `python -m http.server 8000` running from the repo root)".format(
+        os.path.relpath(path, os.getcwd()), review_url(args.set_name)))
     return 0
 
 

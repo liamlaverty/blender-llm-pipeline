@@ -37,6 +37,17 @@ builders in side-by-side columns:
 
 The data is `export/staging/candidates.json` (git-ignored). The images are loaded from `runs/`.
 
+**One set at a time.** `--set <name>` on `candidates`, `stage` and `pack` keeps a set's data in
+`export/staging/<name>/` instead, and the page opens it with `?set=<name>`, for example
+<http://localhost:8000/research/export/review.html?set=scotcity-01>. Each set has its own decisions
+in the browser and downloads `approvals-<name>.jsonl`. Without `--set`, everything stays in
+`export/staging/` (the small-town sets).
+
+```sh
+BLENDER=scripts/blender-docker python -m research.export.stage experiments/local-gemma-game-edinburgh-old-town --set scotcity-01
+BLENDER=scripts/blender-docker python -m research.export.pack --set scotcity-01 --approvals ~/Downloads/approvals-scotcity-01.jsonl --version 2026-11-03
+```
+
 ## From review to a pack
 
 ```sh

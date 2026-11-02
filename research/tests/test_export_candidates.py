@@ -93,6 +93,22 @@ def test_candidates_refuse_experiments_on_different_brief_sets(tmp_path):
         candidates.build([str(qwen), str(gemma)], str(tmp_path / "staging"))
 
 
+def test_each_named_set_has_its_own_staging_directory(tmp_path, monkeypatch):
+    assert candidates.staging_dir() == candidates.STAGING_DIR, "no set keeps the original place"
+    assert candidates.staging_dir("scotcity-01") == os.path.join(candidates.STAGING_DIR, "scotcity-01")
+    for bad in ("renders", "../elsewhere", "Scotcity", "a/b", ""):
+        with pytest.raises(ValueError):
+            candidates.staging_dir(bad)
+    assert candidates.review_url("scotcity-01").endswith("review.html?set=scotcity-01")
+
+    brief_dir = _brief_dir(tmp_path)
+    qwen, _ = _experiment(tmp_path, "qwen-exp", QWEN, brief_dir)
+    monkeypatch.setattr(candidates, "STAGING_DIR", str(tmp_path / "staging"))
+    assert candidates.main([str(qwen), "--set", "old-town"]) == 0
+    assert (tmp_path / "staging" / "old-town" / candidates.CANDIDATES_FILE).exists()
+    assert not (tmp_path / "staging" / candidates.CANDIDATES_FILE).exists()
+
+
 def test_model_names():
     assert candidates.model_name(QWEN) == "Qwen" and candidates.model_name(GEMMA) == "Gemma"
     assert candidates.model_name("claude-opus-5-5") == "Claude"
@@ -124,3 +140,8 @@ def test_the_review_pages_helpers(tmp_path):
     assert result["counts"] == {"imported": 1, "skipped": 2} and result["reloaded_export"] == result["exported"]
     assert json.loads(result["rejected"])["decision"] == "reject" and json.loads(result["rejected"])["run_dir"] is None
     assert result["can_approve"] == [True, False, False], "only accepted runs whose export isn't rejected"
+    assert result["sets"] == {
+        "default": [None, "/export/staging/candidates.json", "builder-review.v1", "approvals.jsonl"],
+        "named": ["old-town", "/export/staging/old-town/candidates.json", "builder-review.v1:old-town",
+                  "approvals-old-town.jsonl"],
+        "bad": [True, True, True]}

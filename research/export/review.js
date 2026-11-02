@@ -1,17 +1,41 @@
 // The builder review page: pure helpers (tested with Node) and init() for the page itself.
 //
-// The page reads export/staging/candidates.json (research/export/candidates.py) and the renders
-// it names under runs/ and export/staging/, all from the local server started at the repo root.
+// The page reads export/staging/candidates.json (research/export/candidates.py), or with ?set=<name>
+// export/staging/<name>/candidates.json (candidates --set <name>), and the renders it names under
+// runs/ and export/staging/, all from the local server started at the repo root.
 //
 // Approval: a person picks at most one accepted run per brief to ship, or rejects the brief. The
-// decisions are kept in this browser (localStorage, under STORAGE_KEY) and leave it only through
-// "Export approvals.jsonl", which research.export.pack reads. Nothing else writes an approval.
+// decisions are kept in this browser (localStorage, under storageKey(set), one per set) and leave
+// it only through "Export approvals.jsonl", which research.export.pack reads. Nothing else writes
+// an approval.
 //
 // Also kept in localStorage, as conveniences: the approver's name, which brief is open, which run
 // is in view for each builder, and whether research views or game tiles are shown.
 
 export const STORAGE_KEY = "builder-review.v1";
 export const DATA_PATH = "/export/staging/candidates.json";
+const SET_NAME = /^[a-z0-9][a-z0-9_-]*$/;  // as research.export.candidates.SET_NAME
+
+// The ?set= name from a query string: null for the default staging area; throws on a bad name.
+export function setFromSearch(search) {
+  const name = new URLSearchParams(search).get("set");
+  if (!name) return null;
+  if (!SET_NAME.test(name) || name === "renders") throw new Error("not a set name: " + JSON.stringify(name));
+  return name;
+}
+
+export function dataPath(set) {
+  return set ? "/export/staging/" + set + "/candidates.json" : DATA_PATH;
+}
+
+// The default set keeps the original key, so decisions made before sets existed stay put.
+export function storageKey(set) {
+  return set ? STORAGE_KEY + ":" + set : STORAGE_KEY;
+}
+
+export function approvalsFileName(set) {
+  return set ? "approvals-" + set + ".jsonl" : "approvals.jsonl";
+}
 export const VIEW_ORDER = ["north", "east", "south", "west"];
 const VERDICT_MARK = { pass: "P", fail: "F", unsure: "?" };
 
@@ -144,18 +168,18 @@ function element(doc, tag, attributes = {}, ...children) {
   return node;
 }
 
-function loadState(win) {
+function loadState(win, key) {
   try {
-    return { ...emptyState(), ...(JSON.parse(win.localStorage.getItem(STORAGE_KEY)) || {}) };
+    return { ...emptyState(), ...(JSON.parse(win.localStorage.getItem(key)) || {}) };
   } catch {
     return emptyState();
   }
 }
 
 // Returns false when this browser can't keep the state (a private window, blocked storage).
-function saveState(win, state) {
+function saveState(win, key, state) {
   try {
-    win.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    win.localStorage.setItem(key, JSON.stringify(state));
     return true;
   } catch {
     return false;
@@ -169,24 +193,27 @@ function src(path) {
 export async function init(win = window) {
   const doc = win.document;
   const $ = (id) => doc.getElementById(id);
-  let data;
+  let data, set, path;
   try {
-    const response = await win.fetch(DATA_PATH, { cache: "no-store" });
+    set = setFromSearch(win.location.search);
+    path = dataPath(set);
+    const response = await win.fetch(path, { cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     data = await response.json();
   } catch (error) {
     $("empty").hidden = false;
-    $("empty-detail").textContent = "Couldn't read " + DATA_PATH + ": " + error.message;
+    $("empty-detail").textContent = "Couldn't read " + (path || "the set") + ": " + error.message;
     return;
   }
   const judges = judgesIn(data);
-  const state = loadState(win);
-  // ?brief=<id>&view=game opens a given brief and view, e.g. from a link.
+  const key = storageKey(set);
+  const state = loadState(win, key);
+  // ?set=<name>&brief=<id>&view=game opens a given set, brief and view, e.g. from a link.
   const params = new URLSearchParams(win.location.search);
   if (params.get("brief")) state.brief = params.get("brief");
   if (["views", "game"].includes(params.get("view"))) state.view = params.get("view");
   let index = Math.max(0, data.briefs.findIndex((b) => b.id === state.brief));
-  const persist = () => { $("storage-warning").hidden = saveState(win, state); };
+  const persist = () => { $("storage-warning").hidden = saveState(win, key, state); };
 
   $("approver").value = state.approver;
   $("approver").addEventListener("input", (event) => {
@@ -211,7 +238,7 @@ export async function init(win = window) {
       return element(doc, "option", { value: i, text: decisionMark(brief) + brief.title + "  (accepted: " + counts + ")" });
     }));
     const decided = data.briefs.filter((b) => state.decisions[b.id]).length;
-    $("summary").textContent = decided + "/" + data.briefs.length + " decided · " +
+    $("summary").textContent = (set ? set + " · " : "") + decided + "/" + data.briefs.length + " decided · " +
       data.builders.map((b) => b.builder).join(" vs ") + " · judges " + judges.join(", ");
   }
 
@@ -409,7 +436,7 @@ export async function init(win = window) {
       return;
     }
     const url = URL.createObjectURL(new Blob([text], { type: "application/jsonl" }));
-    const link = element(doc, "a", { href: url, download: "approvals.jsonl" });
+    const link = element(doc, "a", { href: url, download: approvalsFileName(set) });
     doc.body.append(link);
     link.click();
     link.remove();

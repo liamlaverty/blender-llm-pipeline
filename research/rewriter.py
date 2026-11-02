@@ -41,7 +41,7 @@ from research.scale import describe_scale
 PROMPTS_DIR = os.path.join(RESEARCH_DIR, "prompts")
 EXAMPLES = ("toon_house", "toon_cube")
 MODES = ("A-prime", "B", "C", "D")
-DEFAULT_PROMPT = "v2"
+DEFAULT_PROMPT = "v3"  # v3 and local-v3: v2 plus "the front faces south, towards -Y" (2 Nov 2026)
 # Prompt versions that describe an assetkit which no longer exists, and what replaced them. v1 and
 # local-v1 include docs/asset-rules.md and the workspace examples verbatim, and both changed with
 # the assetkit additions (30 Oct 2026), so running them would teach the model the wrong API.
