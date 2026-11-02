@@ -1,6 +1,6 @@
 """Blender entrypoint: write ``asset.glb`` for runs rendered before GLBs, from their saved blends.
 
-    blender --background --factory-startup --gpu-backend opengl \\
+    blender --background --factory-startup \\
         --python scripts/harness/glb_backfill.py -- --list <run dirs, one per line> [--force]
 
 Opens each run's ``asset.blend`` and exports its drawable objects with ``harness.glb``, the same

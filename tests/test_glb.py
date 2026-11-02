@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from conftest import FIXTURES_DIR, REPO_ROOT, SMOKE_SAMPLES, runner, runs
-from harness import glb
+from harness import glb, settings
 from test_export import export
 
 BACKFILL_SCRIPT = REPO_ROOT / "scripts" / "harness" / "glb_backfill.py"
@@ -51,7 +51,7 @@ def test_every_render_writes_the_asset_as_a_glb(minimal_run):
     assert result["status"] == "ok"
     outputs = result["outputs"]
     assert outputs["model"] == runs.GLB_FILENAME and outputs["model_error"] is None
-    assert outputs["model_exporter"].startswith("3.6")
+    assert outputs["model_exporter"].startswith(settings.BLENDER_VERSION.rsplit(".", 1)[0])  # the bundled exporter
     document = glb.read_json(minimal_run / runs.GLB_FILENAME)
     meshes = [node for node in document["nodes"] if "mesh" in node]
     assert sorted(node["name"] for node in meshes) == ["Body", "Top"], "the built objects, nothing else"

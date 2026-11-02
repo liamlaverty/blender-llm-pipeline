@@ -6,6 +6,7 @@
   "view_transform": "Filmic",
   "samples": 32,
   "light_rig": 2,
+  "blender": "5.2.3",
   "rotations": ["north", "east", "south", "west"],
   "zooms": [
     {"tile_px": 32, "outline_px": 1.0},

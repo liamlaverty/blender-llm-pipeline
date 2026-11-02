@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from conftest import FIXTURES_DIR, SMOKE_SAMPLES, VIEWS, runner, runs
-from harness import loop
+from harness import loop, settings
 
 UTC = datetime.timezone.utc
 
@@ -121,7 +121,7 @@ def test_result_json_on_success(two_runs):
     assert result["asset"] == "minimal-asset"
     assert result["traceback"] is None
     assert result["duration_s"] > 0
-    assert result["blender_version"].startswith("3.6.5")
+    assert result["blender_version"].startswith(settings.BLENDER_VERSION)
     # quality is None because the tests pass an exact sample count rather than a preset.
     assert result["render"] == {
         "quality": None,
@@ -154,7 +154,9 @@ def test_metrics_on_success(two_runs):
 def test_log_captures_blender_output(two_runs):
     _, _, first, _, _ = two_runs
     log = (first / runs.LOG_FILENAME).read_text()
-    assert "Fra:" in log, "Cycles progress lines should be captured"
+    # Blender's own logger, not the harness's prints ("Rendered image saved to"): 5.x logs each saved
+    # render as "render | Saved: '<path>'" (3.6 printed "Fra:" progress lines instead).
+    assert "| Saved: '" in log, "Blender's own output should be captured"
     assert "run_asset: ok" in log
 
 

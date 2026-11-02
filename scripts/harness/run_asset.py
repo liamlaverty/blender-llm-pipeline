@@ -1,7 +1,7 @@
 """Blender entrypoint for the render harness.
 
-Usage (note --gpu-backend opengl required for Blender 3.6.x on macOS):
-    blender --background --factory-startup --gpu-backend opengl \\
+Usage, in the pinned container (scripts/blender-docker; runner.py adds these flags itself):
+    blender --background --factory-startup \\
         --python scripts/harness/run_asset.py -- \\
         --asset <path/to/asset.py> --out <run_dir> [--quality fast|final] [--samples N]
 

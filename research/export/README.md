@@ -123,6 +123,7 @@ takes them as they are.
 | `view_transform` | Filmic | Like the research renders. The lights were tuned under Filmic, and Standard washes pale colours out to white |
 | `rotations` | north, east, south, west | Rotation 0 is looking north (owner). Each step turns the camera 90° clockwise, seen from above |
 | `max_height_m` | 20 | Buildings are 2–4 storeys; it sets every canvas's headroom |
+| `blender` | 5.2.3 | The Blender the sprites are rendered in (the Docker image). Changing it re-renders staged sprites, so a pack never mixes versions |
 | `light_rig` | 2 | The version of `scripts/common/scene.py`'s lights, so a change re-renders staged sprites instead of mixing lighting in a pack. 2 (2 Nov 2026): the fill became a sun, removing a sheen across flat ground |
 
 The arithmetic is in `scripts/harness/export_frame.py`. A tile of `tile_m` metres is exactly

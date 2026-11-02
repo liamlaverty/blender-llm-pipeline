@@ -33,9 +33,8 @@ ASSETS = {
 
 
 def reference_set():
-    # Pixels differ between the macOS build and the Linux build in Docker, so each keeps a baseline.
-    default = "docker-linux-amd64" if Path(blender_executable()).name == "blender-docker" else "host"
-    return os.environ.get("BLENDER_REFERENCE_SET", default)
+    # One baseline set: renders run only in the pinned Docker image (Blender settings.BLENDER_VERSION).
+    return os.environ.get("BLENDER_REFERENCE_SET", "docker-linux-amd64")
 
 
 REFERENCE_DIR = REFERENCES_ROOT / reference_set()
@@ -66,8 +65,9 @@ def expected_outputs(asset, output_dir):
 @pytest.fixture(scope="session")
 def blender_path():
     path = blender_executable()
-    if not Path(path).exists():
-        pytest.skip("Blender not found at {}; set BLENDER to override".format(path))
+    ok, why = runner.blender_available(path)
+    if not ok:
+        pytest.skip(why)
     return path
 
 

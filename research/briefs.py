@@ -28,7 +28,8 @@ SPLIT_PATH = os.path.join(BRIEFS_DIR, "split.json")
 SET_FILE = "_set.json"
 # A set's rules, all optional:
 # - tile_m: the plot must be square and a whole number of tiles; ``check`` reports n × n;
-# - max_height_m: the Size: line's height must not exceed it;
+# - max_height_m: the Size: line's height must not exceed it, and a run whose top is higher is
+#   rejected (``checks.accepted``), like one outside its plot;
 # - measured_size: which of "width" and "height" the overall-size check compares. ["height"]
 #   suits briefs whose asset includes its own ground tile: the plot check covers the width;
 # - tier_balance: false skips the tier-balance warnings, for a set that is unbalanced on purpose.
@@ -72,6 +73,7 @@ class Brief:
     must_not_include: tuple
     plot: tuple = None  # (x, y) in metres, centred on the origin; None when the brief sets no plot
     measured_size: tuple = MEASURED_SIZES  # what the overall-size check compares (a set's rule)
+    max_height: float = None  # metres: no part may be higher (a set's max_height_m); None for no limit
 
     def markdown(self):
         """The brief as the rewriter and judge see it: comments stripped, fields in a fixed order.
@@ -82,6 +84,8 @@ class Brief:
         lines = ["# " + self.title, "", self.description, "", "Size: " + self.size]
         if self.plot:
             lines.append("Plot: {:g} m × {:g} m".format(*self.plot))
+        if self.max_height is not None:
+            lines.append("Height limit: {:g} m".format(self.max_height))
         lines += ["", "Must include:"]
         lines += ["- " + item for item in self.must_include]
         if self.must_not_include:
@@ -154,7 +158,8 @@ def apply_set_rules(brief, rules):
             problems.append("{}: Size: {:g} m tall is over this set's {:g} m".format(name, tallest, rules["max_height_m"]))
     if problems:
         raise BriefError(brief.path, problems)
-    return dataclasses.replace(brief, measured_size=tuple(rules.get("measured_size", MEASURED_SIZES)))
+    return dataclasses.replace(brief, measured_size=tuple(rules.get("measured_size", MEASURED_SIZES)),
+                               max_height=rules.get("max_height_m"))
 
 
 def parse_text(text, path):

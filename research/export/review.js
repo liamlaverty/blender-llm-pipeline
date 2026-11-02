@@ -112,11 +112,11 @@ export function canApprove(run) {
 
 export function statusGroup(status) {
   if (status === "accepted") return "accepted";
-  if (status === "outside_plot" || status === "framing") return status;
+  if (status === "outside_plot" || status === "too_tall" || status === "framing") return status;
   return "error";
 }
 
-export const STATUS_TEXT = { accepted: "accepted", outside_plot: "outside plot", framing: "framing", error: "error" };
+export const STATUS_TEXT = { accepted: "accepted", outside_plot: "outside plot", too_tall: "too tall", framing: "framing", error: "error" };
 
 export function allRuns(builder) {
   return Object.keys(builder.reps).sort().flatMap((rep) => builder.reps[rep].map((run) => ({ ...run, rep })));
@@ -136,7 +136,7 @@ export function defaultFocus(builder) {
 export function builderStats(builder) {
   const runs = allRuns(builder);
   const count = (group) => runs.filter((r) => statusGroup(r.status) === group).length;
-  return { runs: runs.length, accepted: count("accepted"), outside: count("outside_plot"), framing: count("framing"),
+  return { runs: runs.length, accepted: count("accepted"), outside: count("outside_plot"), tall: count("too_tall"), framing: count("framing"),
            errors: count("error"), selected: runs.filter((r) => r.selected).length };
 }
 
@@ -479,7 +479,7 @@ export async function init(win = window) {
         element(doc, "div", { class: "builder-head" },
           element(doc, "h2", { text: data.builders[k].builder + " build" }),
           element(doc, "span", { class: "stats", text: stats.accepted + "/" + stats.runs + " accepted · " + stats.outside +
-            " outside plot · " + stats.errors + " errors · " + stats.selected + " selected" })));
+            " outside plot · " + (stats.tall ? stats.tall + " too tall · " : "") + stats.errors + " errors · " + stats.selected + " selected" })));
       for (const rep of Object.keys(builder.reps).sort()) {
         column.append(element(doc, "p", { class: "rep-label", text: rep }));
         column.append(element(doc, "div", { class: "thumbs" },

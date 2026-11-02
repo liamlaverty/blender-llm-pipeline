@@ -1,6 +1,7 @@
 """Programmatic checks: the plot check and the overall-size check."""
 
 import dataclasses
+import os
 
 import pytest
 
@@ -114,3 +115,23 @@ def test_size_check_can_measure_height_only():
     assert verdict["verdict"] == "pass" and "widest" not in verdict["evidence"]
     assert checks.size_check(tiled, _bbox(24, 24, 30))["verdict"] == "fail"
 
+
+
+def _tall(top):
+    return {"status": "ok", "metrics": {"alpha_coverage": 0.3, "clipped": False, "bbox": [8.0, 8.0, top],
+                                        "bounds": [[-4.0, -4.0, 0.0], [4.0, 4.0, top]]}}
+
+
+def test_a_run_over_its_sets_height_limit_is_rejected():
+    from research import REPO_ROOT, feedback
+    brief = briefs.parse(os.path.join(REPO_ROOT, "research", "briefs", "road-tiles", "road_straight.md"))
+    assert brief.max_height == 20 and "Height limit: 20 m" in brief.markdown()
+    assert checks.accepted(_tall(20.0), brief) and checks.height_check(brief, _tall(20.0))["verdict"] == "pass"
+    assert checks.rejection(_tall(26.4), brief) == "too_tall" and not checks.accepted(_tall(26.4), brief)
+    text = feedback.describe_result(_tall(26.4), brief)
+    assert "6.4 m over its 20 m height limit, so it would be rejected" in text
+    assert "- height limit 20 m: fail (top at z 26.4 (limit 20 m))" in text
+    assert feedback.summary_line(1, _tall(26.4), brief=brief).startswith("1: ok — rendered, not accepted: over the height limit")
+    unlimited = dataclasses.replace(brief, max_height=None)
+    assert checks.accepted(_tall(26.4), unlimited), "no limit, no height check"
+    assert "Height limit" not in unlimited.markdown()

@@ -39,7 +39,8 @@ ${toon_cube}
 - Centre the asset on the origin. If the brief gives a plot, keep every part inside it: the first
   size runs along X, the second along Y, both centred on the origin. **An asset with any part
   outside its plot is rejected, however good it looks**, so check the outermost parts with
-  `bounds` before you finish.
+  `bounds` before you finish. If the brief gives a height limit, no part may be higher: a taller
+  asset is rejected the same way.
 - Framing is automatic: each render is framed from the asset's measured size by rule 8's formula,
   so leave `ortho_scale` and `focus_height` out of `CONFIG`. A bigger asset is drawn at a coarser
   scale, so it needs chunkier details (rule 8's detail limit). A stray part far from the rest

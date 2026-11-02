@@ -78,7 +78,7 @@ def export_glb(objects, path):
             filepath=partial, check_existing=False, export_format="GLB", use_selection=True,
             export_apply=True, export_yup=True, export_cameras=False, export_lights=False,
             export_animations=False, export_normals=True, export_texcoords=False, export_tangents=False,
-            export_colors=False, export_materials="EXPORT", export_extras=False,
+            export_vertex_color="NONE", export_materials="EXPORT", export_extras=False,
             export_draco_mesh_compression_enable=False)
     os.replace(partial, path)
     return path

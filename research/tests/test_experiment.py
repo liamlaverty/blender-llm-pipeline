@@ -177,3 +177,47 @@ def test_experiment_loops_frame_automatically(tmp_path, monkeypatch):
     _run(tmp_path, _config(), experiment.dry_factory, blender=NO_BLENDER)
     assert seen and all(seen), "every research render is framed from its measured size"
 
+
+
+def _earlier_run(tmp_path, config, version):
+    """A ledger holding one iteration whose run recorded ``version``."""
+    run_dir = tmp_path / "old-run"
+    run_dir.mkdir()
+    (run_dir / "result.json").write_text(json.dumps({"status": "ok", "blender_version": version}))
+    _ledger(tmp_path, config).event("B/rep-1/x", "iteration", iteration=1, run_dir=str(run_dir), status="ok")
+
+
+def test_an_experiment_refuses_to_mix_blender_versions(tmp_path, monkeypatch):
+    config = _config()
+    monkeypatch.setattr(experiment.runner, "blender_version", lambda blender=None: "5.2.3")
+    _earlier_run(tmp_path, config, "3.6.5")
+    with pytest.raises(experiment.MixedBlenderError, match="used Blender 3.6.5, and this one would use 5.2.3"):
+        _run(tmp_path, config, experiment.dry_factory, blender=NO_BLENDER)
+    assert not _events(tmp_path, config, "loop_started"), "refused before any loop starts"
+
+
+def test_mixing_blender_versions_can_be_allowed(tmp_path, monkeypatch):
+    config = _config()
+    monkeypatch.setattr(experiment.runner, "blender_version", lambda blender=None: "5.2.3")
+    _earlier_run(tmp_path, config, "3.6.5")
+    warnings = []
+    _run(tmp_path, config, experiment.dry_factory, blender=NO_BLENDER, allow_mixed_blender=True, log=warnings.append)
+    assert any("used Blender 3.6.5" in line for line in warnings)
+    assert {row["detail"]["blender_version"] for row in _events(tmp_path, config, "loop_started")} == {"5.2.3"}
+
+
+def test_a_fresh_experiment_records_its_blender_version(tmp_path, monkeypatch):
+    config = _config()
+    monkeypatch.setattr(experiment.runner, "blender_version", lambda blender=None: "5.2.3")
+    _run(tmp_path, config, experiment.dry_factory, blender=NO_BLENDER)
+    assert _events(tmp_path, config, "loop_started")[0]["detail"]["blender_version"] == "5.2.3"
+    assert experiment.blender_versions_used(_ledger(tmp_path, config)) == [], "the fake Blender rendered nothing"
+
+
+def test_a_finished_experiment_isnt_refused_on_another_blender(tmp_path, monkeypatch):
+    config = _config()
+    monkeypatch.setattr(experiment.runner, "blender_version", lambda blender=None: "3.6.5")
+    _run(tmp_path, config, experiment.dry_factory, blender=NO_BLENDER)  # every loop finishes
+    _earlier_run(tmp_path, config, "3.6.5")
+    monkeypatch.setattr(experiment.runner, "blender_version", lambda blender=None: "5.2.3")
+    assert _run(tmp_path, config, experiment.dry_factory, blender=NO_BLENDER) == {}, "nothing to run, nothing refused"

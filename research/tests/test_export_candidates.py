@@ -127,8 +127,8 @@ def test_the_review_pages_helpers(tmp_path):
                             capture_output=True, text=True, check=True).stdout
     result = json.loads(output)
     assert result["judges"] == ["Gemma", "Qwen"]
-    assert result["groups"] == ["accepted", "outside_plot", "framing", "error", "error"]
-    assert result["stats"][0] == {"runs": 3, "accepted": 1, "outside": 1, "framing": 0, "errors": 1, "selected": 1}
+    assert result["groups"] == ["accepted", "outside_plot", "too_tall", "framing", "error", "error"]
+    assert result["stats"][0] == {"runs": 3, "accepted": 1, "outside": 1, "tall": 0, "framing": 0, "errors": 1, "selected": 1}
     assert result["focus"][0] == qwen_runs[0], "the selected run is in view first"
     assert result["columns"] == [[0, "Gemma"], [0, "Qwen"], [1, "Gemma"], [1, "Qwen"]]
     assert result["first_row"] == ["pass", "fail", "pass", "fail"]

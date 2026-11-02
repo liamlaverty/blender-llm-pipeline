@@ -11,6 +11,12 @@ The rewriter factory is called once per loop with that loop's config: the experi
 ``loop`` entry naming the variant, slot, brief, and the paths it needs (brief, seed, ledger,
 experiment directory).
 
+An experiment runs on one Blender version. Before running, the version ``blender --version``
+reports is compared with the ``blender_version`` of the experiment's runs so far: a different one
+is refused (``MixedBlenderError``) unless ``allow_mixed_blender`` is set (``--allow-mixed-blender``)
+or every loop has already finished (nothing would render),
+because a set's runs are compared with each other. Each ``loop_started`` event records the version.
+
 Loops run one after another, in the order repetition → brief → variant, so a budget cap stops the
 matrix evenly rather than leaving whole variants unrun. Resuming is safe: finished loops are
 skipped, and a loop that was interrupted or stopped by ``infra_aborted`` or ``budget_cap`` is
@@ -25,7 +31,7 @@ import os
 import sys
 
 from harness import loop as harness_loop
-from harness import settings
+from harness import runner, runs, settings
 
 from research import REPO_ROOT, checks, config as config_module, layout
 from research.ledger import Ledger
@@ -99,15 +105,56 @@ def matrix(config, brief_list):
                 yield variant, rep, brief
 
 
-def run_experiment(config, factory, experiments_root=None, runs_root=None, blender=None, log=print):
+class MixedBlenderError(Exception):
+    pass
+
+
+def blender_versions_used(ledger):
+    """The Blender versions the experiment's rendered runs so far recorded, sorted."""
+    found = set()
+    for row in ledger.rows():
+        if row.get("event") != "iteration" or not row.get("run_dir"):
+            continue
+        try:
+            version = runs.read_result(os.path.join(REPO_ROOT, row["run_dir"])).get("blender_version")
+        except (OSError, ValueError):
+            continue
+        if version:
+            found.add(version.split()[0])
+    return sorted(found)
+
+
+def check_blender(ledger, blender=None, allow_mixed=False, log=print):
+    """The version this run will render with; raises MixedBlenderError if the experiment used another."""
+    current = runner.blender_version(blender)
+    used = blender_versions_used(ledger)
+    if current is None:
+        log("warning: couldn't read the Blender version; not checking it against earlier runs")
+    elif used and used != [current]:
+        message = "this experiment's runs so far used Blender {}, and this one would use {}".format(
+            ", ".join(used), current)
+        if not allow_mixed:
+            raise MixedBlenderError(message + ". Start a new experiment id, run it with the old image "
+                                    "(BLENDER_DOCKER_IMAGE), or pass --allow-mixed-blender.")
+        log("warning: " + message)
+    return current
+
+
+def run_experiment(config, factory, experiments_root=None, runs_root=None, blender=None, log=print,
+                   allow_mixed_blender=False):
     """Run every unfinished cell. Returns ``{cell: stop_reason or "not_run"}`` for this invocation."""
     experiments_root = experiments_root or layout.EXPERIMENTS_ROOT
     runs_root = runs_root or layout.RUNS_ROOT
     experiment_dir = os.path.join(experiments_root, config["id"])
     brief_list = config_module.resolve_briefs(config)
     seed = config_module.seed_path(config)
-    freeze_config(config, experiment_dir)
     ledger = Ledger(os.path.join(experiment_dir, "ledger.jsonl"))
+    states = cell_states(ledger.rows())
+    unfinished = [b for v, r, b in matrix(config, brief_list)
+                  if states.get(layout.Loop(config["id"], v, r, b.id).cell, (None, 0))[0] != "finished"]
+    # Only an experiment with loops still to render can mix versions.
+    blender_version = check_blender(ledger, blender, allow_mixed_blender, log) if unfinished else None
+    freeze_config(config, experiment_dir)
     budget = config["budget_usd"]
     outcomes = {}
 
@@ -125,7 +172,7 @@ def run_experiment(config, factory, experiments_root=None, runs_root=None, blend
             continue
 
         layout.prepare(current, seed)
-        ledger.event(current.key, "loop_started", cell=current.cell, slot=current.slot)
+        ledger.event(current.key, "loop_started", cell=current.cell, slot=current.slot, blender_version=blender_version)
         log("[{}] {}".format(config["id"], current.key))
 
         def observe(iteration, current=current):
@@ -191,6 +238,8 @@ def main(argv=None):
     rewriter = run_parser.add_mutually_exclusive_group(required=True)
     rewriter.add_argument("--rewriter", help="module:factory, called with each loop's config.")
     rewriter.add_argument("--dry-run", action="store_true", help="A scripted rewriter: no model, no cost.")
+    run_parser.add_argument("--allow-mixed-blender", action="store_true",
+                            help="resume even if earlier runs used another Blender version")
     status_parser = commands.add_parser("status", help="Loops finished and money spent so far.")
     status_parser.add_argument("config")
     args = parser.parse_args(argv)
@@ -206,7 +255,11 @@ def main(argv=None):
         if not attribute:
             parser.error("--rewriter must be module:factory, got {!r}".format(args.rewriter))
         factory = getattr(importlib.import_module(module_name), attribute)
-    outcomes = run_experiment(config, factory)
+    try:
+        outcomes = run_experiment(config, factory, allow_mixed_blender=args.allow_mixed_blender)
+    except MixedBlenderError as exc:
+        print("refused: {}".format(exc))
+        return 2
     print(status(config))
     return 0 if all(reason != "not_run" for reason in outcomes.values()) else 1
 

@@ -28,7 +28,7 @@ console.log(JSON.stringify({
   exported, counts, reloaded_export: exportApprovals(reloaded, data), rejected: exportApprovals(rejected, data),
   can_approve: [canApprove(focused[0]).ok, canApprove(outside).ok, canApprove({ ...focused[0], export: { status: "rejected" } }).ok],
   judges: judgesIn(data),
-  groups: ["accepted", "outside_plot", "framing", "build_error", "contract_error"].map(statusGroup),
+  groups: ["accepted", "outside_plot", "too_tall", "framing", "build_error", "contract_error"].map(statusGroup),
   stats: brief.builders.map(builderStats),
   focus: brief.builders.map(defaultFocus),
   columns: table.columns.map((c) => [c.builder, c.judge]),

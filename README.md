@@ -10,15 +10,16 @@ is used.
 
 ## Requirements
 
-- **Blender 3.6.5.** On macOS the binary lives inside the app bundle and is not on `PATH`:
-  `/Applications/Blender.app/Contents/MacOS/Blender`
+- **Docker Desktop**, with the pinned **Blender 5.2.3** image built (see
+  [Running in Docker](#running-in-docker)). Every render runs in it: the harness, the export, the
+  tests. A Blender installed on the Mac isn't used.
 - **Python 3.9+ on the host** with `pytest`, `numpy` and `Pillow` — only needed to run the tests.
   The harness and asset files use Blender's bundled Python and need nothing installed.
 
-Check your version:
+Check the version:
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender --version
+scripts/blender-docker --version
 ```
 
 ---
@@ -38,8 +39,8 @@ python scripts/harness/runner.py --asset workspace/toon_house.py --quality fast
 ```
 
 It takes `--quality`, `--samples`, `--projection`, `--azimuth-offset` and `--auto-frame` (below), plus `--runs-root` to put runs
-somewhere other than `runs/`. Set `BLENDER` to choose the binary; `BLENDER=scripts/blender-docker`
-renders in the container. The exit code is 0 when the run's status is `ok`, otherwise 1, and the
+somewhere other than `runs/`. It renders in the container (`scripts/blender-docker`); `BLENDER`
+overrides the binary, for experiments only. The exit code is 0 when the run's status is `ok`, otherwise 1, and the
 traceback is printed.
 
 The launcher applies Blender's flags itself and runs the harness entrypoint inside Blender. You can
@@ -47,8 +48,8 @@ also call that entrypoint directly, which is what the launcher does underneath. 
 is required: Blender consumes everything before it, and the harness parses everything after it.
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender \
-  --background --factory-startup --gpu-backend opengl \
+scripts/blender-docker \
+  --background --factory-startup \
   --python scripts/harness/run_asset.py -- --asset workspace/toon_house.py --out "$TMPDIR/try"
 ```
 
@@ -58,7 +59,6 @@ Flag-by-flag:
 | --- | --- |
 | `--background` | Run headless, no window |
 | `--factory-startup` | Ignore local preferences so renders are reproducible |
-| `--gpu-backend opengl` | **Required on macOS.** Blender 3.6.5 crashes at startup during Metal backend detection; forcing OpenGL avoids it |
 | `--python scripts/harness/run_asset.py` | The harness entrypoint, the same for every asset |
 | `-- <args>` | Arguments for the harness |
 
@@ -151,11 +151,11 @@ get one from their blend with `research.export.backfill_glb`.
   "iteration": null,
   "duration_s": 4.59,
   "traceback": null,
-  "blender_version": "3.6.5",
+  "blender_version": "5.2.3 LTS",
   "render": { "quality": "fast", "projection": "dimetric", "samples": 16, "azimuth_offset": 45.0 },
   "config": { "ortho_scale": 11.8, "focus_height": 1.95, "line_thickness": 3.0 },
   "outputs": { "sheet": "all-directions.png", "views": ["looking-north/dimetric.png", "..."], "blend": "asset.blend",
-               "model": "asset.glb", "model_exporter": "3.6.28", "model_error": null },
+               "model": "asset.glb", "model_exporter": "5.2.41", "model_error": null },
   "metrics": { "alpha_coverage": 0.2657, "object_count": 62, "polygon_count": 412, "bbox": [6.7, 6.7, 3.9],
                "bounds": [[-3.35, -3.35, 0.0], [3.35, 3.35, 3.9]], "clipped": false }
 }
@@ -373,16 +373,16 @@ python tests/capture_references.py toon-house   # just one
 Without it the regression tests skip rather than fail. Re-run the capture whenever a visual change
 is intentional.
 
-Each environment keeps its own baseline, because the macOS and Linux builds differ by a few pixels.
-`<set>` is `host` for a native Blender and `docker-linux-amd64` when `BLENDER` points at
-`scripts/blender-docker` (see below). Override it with `BLENDER_REFERENCE_SET=<name>`.
+There is one baseline set, `docker-linux-amd64`, because every render runs in the Docker image.
+Override it with `BLENDER_REFERENCE_SET=<name>`.
 
 ---
 
 ## Running in Docker
 
-The same pinned Blender 3.6.5 runs headless in a container, with no network access and as your
-own user. Blender publishes no Linux arm64 build for 3.6.x, so on Apple Silicon the image is
+The pinned Blender 5.2.3 (5.2 LTS) runs headless in a container, with no network access and as your
+own user. It's the only Blender the pipeline uses (`scripts/harness/settings.py` `BLENDER_VERSION`).
+Blender publishes no Linux arm64 build for 5.2.x, so on Apple Silicon the image is
 `linux/amd64` and needs Docker Desktop's Rosetta emulation. QEMU is far too slow, and Blender hangs
 under it.
 
@@ -390,12 +390,16 @@ One-off setup:
 
 1. Docker Desktop → **Settings → General**: select the **Apple Virtualization framework** and turn
    on **Use Rosetta for x86_64/amd64 emulation on Apple Silicon**.
-2. Build the image (about 2½ minutes; it downloads and checksum-verifies Blender):
+2. Build the image (about a minute; it downloads and checksum-verifies Blender):
 
    ```sh
-   docker build --platform linux/amd64 -t blender-llm-pipeline/blender:3.6.5 docker/blender
-   docker run --rm --platform linux/amd64 blender-llm-pipeline/blender:3.6.5 --version
+   docker build --platform linux/amd64 -t blender-llm-pipeline/blender:5.2.3 docker/blender
+   docker run --rm --platform linux/amd64 blender-llm-pipeline/blender:5.2.3 --version
    ```
+
+   The 3.6.5 image is kept for finishing or reproducing older runs:
+   `BLENDER_DOCKER_IMAGE=blender-llm-pipeline/blender:3.6.5 scripts/blender-docker …`. An experiment
+   refuses to mix Blender versions across its runs (`--allow-mixed-blender` overrides).
 
 [scripts/blender-docker](scripts/blender-docker) is a drop-in replacement for the Blender binary.
 It takes the same arguments and returns the same exit code and output. It mounts the repo and your
@@ -403,11 +407,11 @@ temp directory at their host paths, so absolute paths need no translating:
 
 ```sh
 # Tests, against tests/references/docker-linux-amd64/
-BLENDER=scripts/blender-docker python -m pytest
-BLENDER=scripts/blender-docker python tests/capture_references.py   # record that baseline
+python -m pytest
+python tests/capture_references.py   # record that baseline
 
 # A render into runs/
-BLENDER=scripts/blender-docker python scripts/harness/runner.py --asset workspace/toon_house.py
+python scripts/harness/runner.py --asset workspace/toon_house.py
 ```
 
 Only the repo and `$TMPDIR` are visible inside the container, and its root filesystem is read-only.

@@ -44,17 +44,49 @@ def plot_check(brief, result):
     return _verdict(criterion, "pass" if inside else "fail", "; ".join(evidence))
 
 
-def accepted(result, brief):
-    """Is this run accepted: rendered and framed (``default_accept``), and inside its brief's plot?
+def height_check(brief, result):
+    """Is every part at or below the brief's height limit (its set's ``max_height_m``)?"""
+    criterion = "within height limit"
+    if brief.max_height is None:
+        return _verdict(criterion, "unsure", "the brief sets no height limit")
+    bounds = (result.get("metrics") or {}).get("bounds")
+    if bounds is None:
+        return _verdict(criterion, "unsure", "no measured bounds: the run built nothing")
+    top = bounds[1][2]
+    ok = top <= brief.max_height + TOLERANCE
+    return _verdict(criterion, "pass" if ok else "fail", "top at z {:g} (limit {:g} m)".format(round(top, 2), brief.max_height))
 
-    An asset outside its plot is a rejected run, however good it looks (owner, 30 Oct 2026). The
-    plot is the brief's ``Plot:`` line or a measurable "any part outside …" item; a brief with
-    neither is judged on framing alone.
+
+def height_overflow(brief, bounds):
+    """How far the measured top is over the brief's height limit, in metres, or None if it isn't."""
+    if brief.max_height is None or not bounds:
+        return None
+    over = bounds[1][2] - brief.max_height
+    return over if over > TOLERANCE else None
+
+
+def rejection(result, brief):
+    """Why a rendered run isn't accepted: ``"framing"``, ``"outside_plot"``, ``"too_tall"``, or None if it is.
+
+    An asset outside its plot is a rejected run, however good it looks (owner, 30 Oct 2026); so is
+    one taller than its set allows (owner, 2 Nov 2026: the game can't take it). The plot is the
+    brief's ``Plot:`` line or a measurable "any part outside …" item; a brief with neither is
+    judged on framing alone, and one with no height limit isn't measured for height.
     """
     if not default_accept(result):
-        return False
+        return "framing"
     plot = footprint(brief)
-    return plot is None or plot_check(dataclasses.replace(brief, plot=plot), result)["verdict"] == "pass"
+    if plot is not None and plot_check(dataclasses.replace(brief, plot=plot), result)["verdict"] != "pass":
+        return "outside_plot"
+    if height_check(brief, result)["verdict"] == "fail":
+        return "too_tall"
+    return None
+
+
+def accepted(result, brief):
+    """Is this run accepted: rendered and framed (``default_accept``), inside its brief's plot, and
+    no taller than its height limit? See ``rejection``."""
+    return rejection(result, brief) is None
 
 
 def _compare(name, measured, stated):

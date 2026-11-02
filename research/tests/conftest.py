@@ -16,6 +16,7 @@ from harness import runner  # noqa: E402
 @pytest.fixture(scope="session")
 def blender_path():
     path = runner.blender_executable()
-    if not Path(path).exists():
-        pytest.skip("Blender not found at {}; set BLENDER to override".format(path))
+    ok, why = runner.blender_available(path)
+    if not ok:
+        pytest.skip(why)
     return path

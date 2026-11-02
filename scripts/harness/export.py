@@ -1,6 +1,6 @@
 """Blender entrypoint for the export render: one asset at the game's spec, every rotation and zoom.
 
-    blender --background --factory-startup --gpu-backend opengl \\
+    blender --background --factory-startup \\
         --python scripts/harness/export.py -- \\
         --asset <asset.py> --out <export dir> --spec research/export/game-spec.json --n 2
 

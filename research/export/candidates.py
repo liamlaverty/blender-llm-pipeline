@@ -27,7 +27,6 @@ import re
 import sys
 
 from harness import runs
-from harness.loop import default_accept
 
 from research import REPO_ROOT, briefs as briefs_module, checks, config as config_module, feedback, images, rubric
 from research.ledger import Ledger
@@ -75,16 +74,20 @@ def _read_jsonl(path):
 
 
 def run_status(result, brief):
-    """``(status, reason)``: accepted, outside_plot, framing, or the harness status for a failed render."""
+    """``(status, reason)``: accepted, outside_plot, too_tall, framing, or the harness status for a failed render."""
     if result.get("status") != "ok":
         lines = (result.get("traceback") or "").strip().splitlines()
         return result.get("status") or "unknown", lines[-1][:240] if lines else ""
-    if not default_accept(result):
-        metrics = result.get("metrics") or {}
+    reason = checks.rejection(result, brief)
+    metrics = result.get("metrics") or {}
+    if reason == "framing":
         return "framing", "coverage {}, clipped {}".format(metrics.get("alpha_coverage"), metrics.get("clipped"))
-    if not checks.accepted(result, brief):
+    if reason == "outside_plot":
         plot = briefs_module.footprint(brief)
-        return "outside_plot", "; ".join(feedback.plot_overflow(plot, (result.get("metrics") or {}).get("bounds")))
+        return "outside_plot", "; ".join(feedback.plot_overflow(plot, metrics.get("bounds")))
+    if reason == "too_tall":
+        return "too_tall", "{:.2g} m over the {:g} m height limit".format(
+            checks.height_overflow(brief, metrics.get("bounds")), brief.max_height)
     return "accepted", ""
 
 

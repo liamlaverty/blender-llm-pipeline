@@ -3,19 +3,21 @@
 #
 # The constant FROM --platform is deliberate: there is no arm64 build to select.
 #
-# Headless Blender 3.6.5, pinned to match the host install.
+# Headless Blender 5.2.3 (5.2 LTS): the only Blender the pipeline runs. The Mac's own Blender.app
+# (3.6.5) is left installed but unused.
 #
-# Blender publishes no Linux arm64 build for 3.6.x, so on Apple Silicon this image runs as
+# Blender publishes no Linux arm64 build for 5.2.x, so on Apple Silicon this image runs as
 # linux/amd64 under Docker Desktop's Rosetta emulation.
 #
-#   docker build --platform linux/amd64 -t blender-llm-pipeline/blender:3.6.5 docker/blender
+#   docker build --platform linux/amd64 -t blender-llm-pipeline/blender:5.2.3 docker/blender
 
 FROM --platform=linux/amd64 debian:bookworm-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3
 
-ARG BLENDER_VERSION=3.6.5
-# From download.blender.org/release/Blender3.6/blender-3.6.5.sha256. Committed, never fetched at
+ARG BLENDER_SERIES=5.2
+ARG BLENDER_VERSION=5.2.3
+# From download.blender.org/release/Blender5.2/blender-5.2.3.sha256. Committed, never fetched at
 # build time, so a changed upstream file fails the build.
-ARG BLENDER_SHA256=05b2e56249a92b856c8b7b4d77c65e245702aaa81d9b4f34734ec09bbcedf42b
+ARG BLENDER_SHA256=78486c018b4443efe5e75ab54c290ed8c15abafd249b862c2c9ce2530a918eec
 
 # Runtime libraries the official Linux build links against, even in --background mode.
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -25,7 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL -o /tmp/blender.tar.xz \
-        "https://download.blender.org/release/Blender3.6/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
+        "https://download.blender.org/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
     && echo "${BLENDER_SHA256}  /tmp/blender.tar.xz" | sha256sum -c - \
     && mkdir -p /opt/blender \
     && tar -xJf /tmp/blender.tar.xz -C /opt/blender --strip-components=1 \

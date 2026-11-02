@@ -7,13 +7,12 @@ flags itself rather than trusting the caller, and captures Blender's combined ou
 That includes C-level output and crash messages, which a script inside Blender cannot capture.
 If Blender dies without writing result.json, this writes one, so no run is ever invisible.
 
-``BLENDER`` selects the binary, as in the tests; ``BLENDER=scripts/blender-docker`` renders in the
-pinned container.
+Blender runs in the pinned container (``scripts/blender-docker``, Blender ``settings.BLENDER_VERSION``)
+unless ``BLENDER`` names another binary. The Mac's own Blender.app is not used.
 """
 
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -27,15 +26,47 @@ from common import paths
 from harness import runs, settings
 
 RUN_ASSET = os.path.join(_SCRIPTS_DIR, "harness", "run_asset.py")
-DEFAULT_BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
-# 3.6.5 crashes during Metal backend detection on macOS, so force OpenGL.
-BLENDER_FLAGS = ("--background", "--factory-startup", "--gpu-backend", "opengl")
+DEFAULT_BLENDER = os.path.join(os.path.dirname(_SCRIPTS_DIR), "scripts", "blender-docker")
+BLENDER_FLAGS = ("--background", "--factory-startup")
 
 _LOG_TAIL_LINES = 40
 
 
 def blender_executable():
-    return os.environ.get("BLENDER") or shutil.which("blender") or DEFAULT_BLENDER
+    return os.environ.get("BLENDER") or DEFAULT_BLENDER
+
+
+def docker_image():
+    """The image scripts/blender-docker runs: ``BLENDER_DOCKER_IMAGE``, or the pinned version's tag."""
+    return os.environ.get("BLENDER_DOCKER_IMAGE") or "blender-llm-pipeline/blender:" + settings.BLENDER_VERSION
+
+
+def blender_version(blender=None):
+    """The version ``blender --version`` reports, such as ``"5.2.3"``, or None if it can't be run."""
+    try:
+        output = subprocess.run([blender or blender_executable(), "--version"], capture_output=True, text=True,
+                                timeout=120).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    for line in output.splitlines():
+        if line.startswith("Blender "):
+            return line.split()[1]
+    return None
+
+
+def blender_available(blender=None):
+    """``(ok, why not)``: the binary exists and, for the Docker wrapper, its image has been built."""
+    blender = blender or blender_executable()
+    if not os.path.exists(blender):
+        return False, "Blender not found at {}; set BLENDER to override".format(blender)
+    if os.path.basename(blender) == "blender-docker":
+        try:
+            missing = subprocess.run(["docker", "image", "inspect", docker_image()], capture_output=True).returncode
+        except FileNotFoundError:
+            return False, "docker isn't installed"
+        if missing:
+            return False, "the image {} isn't built: see docker/blender/Dockerfile".format(docker_image())
+    return True, ""
 
 
 def launch(asset_path, run_dir, samples=None, quality=None, projection=None, azimuth_offset=None,

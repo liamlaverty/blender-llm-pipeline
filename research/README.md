@@ -156,8 +156,9 @@ Rewriter prompts `v1` and `local-v1` were retired with the assetkit additions (3
 describe the old API, so the rewriter refuses them. Use `v3` or `local-v3` under a new experiment
 id (`v2` and `local-v2` still run, for comparison with the runs made with them).
 
-Rewriter prompts `v3` and `local-v3` (2 Nov 2026) are v2 plus one rule: the main front and entrance
-go on the −Y (south) face, the one the game's first rotation shows. Built with v2, fronts often
+Rewriter prompts `v3` and `local-v3` (2 Nov 2026) are v2 plus two rules: the main front and entrance
+go on the −Y (south) face, the one the game's first rotation shows; and nothing may be higher than
+the brief's height limit (added the same day, before v3's first run). Built with v2, fronts often
 faced north. `v3` is the default when a config names no rewriter prompt. Runs made before then may not re-render (`research.rerender`), because their `asset.py` uses
 names or arguments that `assetkit` no longer has; their saved images still score as before.
 

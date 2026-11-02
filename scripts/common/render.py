@@ -16,13 +16,20 @@ def configure_render(samples, resolution=(960, 720), seed=0):
     # Explicit, so renders at different sample counts share a seed by construction.
     scene.cycles.seed = seed
     scene.render.film_transparent = True
+    # Set explicitly, though they equal both 3.6's and 5.2's defaults, so an upgrade can't change them quietly.
+    scene.cycles.use_denoising = True
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.cycles.use_light_tree = True
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = 0.01
+    scene.render.filter_size = 1.5
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.resolution_x, scene.render.resolution_y = resolution
 
 
 def set_view_transform(name):
-    """Colour management. Blender 3.6's default, Filmic, is what the lights were tuned under; with
+    """Colour management. Blender 3.6's default, Filmic (still in 5.2), is what the lights were tuned under; with
     them, "Standard" over-exposes pale palette colours to white (export camera check, 30 Oct 2026)."""
     view = bpy.context.scene.view_settings
     view.view_transform = name

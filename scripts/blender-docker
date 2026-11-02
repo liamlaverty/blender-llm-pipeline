@@ -7,7 +7,7 @@
 # mounted at their host paths, so the absolute paths the harness and tests pass need no rewriting.
 set -euo pipefail
 
-IMAGE="${BLENDER_DOCKER_IMAGE:-blender-llm-pipeline/blender:3.6.5}"
+IMAGE="${BLENDER_DOCKER_IMAGE:-blender-llm-pipeline/blender:5.2.3}"
 
 repo="$(cd "$(dirname "$0")/.." && pwd -P)"
 # macOS's TMPDIR sits behind the /var -> /private/var symlink. pytest passes the resolved path and

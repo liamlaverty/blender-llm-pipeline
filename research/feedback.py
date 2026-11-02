@@ -81,6 +81,9 @@ def describe_result(result, brief):
         check = checks.plot_check(dataclasses.replace(brief, plot=plot), result)
         lines.append("- plot {:g} m × {:g} m: {} ({})".format(*plot, check["verdict"], check["evidence"]))
         outside = plot_overflow(plot, metrics.get("bounds"))
+    if brief.max_height is not None and metrics.get("bounds"):
+        check = checks.height_check(brief, result)
+        lines.append("- height limit {:g} m: {} ({})".format(brief.max_height, check["verdict"], check["evidence"]))
     if metrics.get("bbox"):
         check = checks.size_check(brief, result)
         lines.append("- overall size against the brief: {} ({})".format(check["verdict"], check["evidence"]))
@@ -88,6 +91,12 @@ def describe_result(result, brief):
         lines += ["", "Part of the asset is outside its {:g} m × {:g} m plot ({}), so it would be rejected, however "
                       "good it looks. Move or shrink those parts until every part fits.".format(
                           *plot, ", ".join(outside))]
+    over = checks.height_overflow(brief, metrics.get("bounds"))
+    if over:
+        lines += ["", "The asset's top is at {:g} m, {:.2g} m over its {:g} m height limit, so it would be rejected, "
+                      "however good it looks. Lower or shorten the tallest parts (towers, spires, chimneys, roofs) "
+                      "until nothing is higher than {:g} m.".format(
+                          round(metrics["bounds"][1][2], 2), over, brief.max_height, brief.max_height)]
     hint = framing_hint(result)
     if hint:
         lines += ["", hint]
@@ -111,12 +120,10 @@ def summary_line(index, result, plan=None, brief=None):
     status = result.get("status")
     metrics = result.get("metrics") or {}
     if status == "ok":
-        if not default_accept(result):
-            detail = "rendered, not accepted"
-        elif brief is not None and not checks.accepted(result, brief):
-            detail = "rendered, not accepted: outside the plot"
-        else:
-            detail = "accepted"
+        reason = checks.rejection(result, brief) if brief is not None else (None if default_accept(result) else "framing")
+        detail = {None: "accepted", "framing": "rendered, not accepted",
+                  "outside_plot": "rendered, not accepted: outside the plot",
+                  "too_tall": "rendered, not accepted: over the height limit"}[reason]
         detail += " (coverage {}{})".format(metrics.get("alpha_coverage"), ", clipped" if metrics.get("clipped") else "")
     else:
         last = (result.get("traceback") or "").strip().splitlines()

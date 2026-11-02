@@ -156,7 +156,9 @@ an error in `check`, and can't be run:
 
   tile_m         the plot must be square and a whole number of tiles of this size;
                  `check` reports each brief's footprint as n × n tiles
-  max_height_m   the height in `Size:` must not exceed it
+  max_height_m   the height in `Size:` must not exceed it. It's also measured from every run, like
+                 the plot: a run with any part higher is rejected, and the brief shows the model
+                 a "Height limit:" line
   measured_size  ["width", "height"] (the default) or ["height"]: what the overall-size check
                  compares. Use ["height"] when the asset includes its own ground tile, which
                  is always the widest thing; the plot check covers the width
