@@ -89,29 +89,9 @@ BLENDER=scripts/blender-docker python -m research.export.pack --approvals ~/Down
 
 ### The pack
 
-```
-export/<version>/
-  manifest.json
-  <asset id>/r<rotation>_z<tile px>.png
-  <asset id>/model.glb
-```
-
-`manifest.json`:
-
-| Key | What it holds |
-| --- | --- |
-| `schema_version`, `pack_version`, `created` | 1; the `--version`; when it was built |
-| `spec`, `spec_hash` | The game spec the sprites were made for. The game should refuse a pack for another spec |
-| `rotations` | `[{index, view}]`: 0 looking north, 1 east, 2 south, 3 west |
-| `frames` | Per footprint size n and tile width: `canvas` [w, h], `anchor` [x, y] (the footprint's ground centre), `ppm` |
-| `assets` | Per asset: `id`, `title`, `footprint` (n), `height_m`, `sprites` (rotation → tile width → content name, the path without `.png`), `model` (`file`, its `sha256`, and its `axes`: glTF's +Y up and −Z north, in metres, with the origin at the footprint's ground centre), `provenance` (builder model, experiment, loop, run, `asset.py` SHA-256, Blender version, samples, view transform), `approval` (approver, time, note, each judge's passes) |
-
-`model.glb` is the approved run's own `asset.glb`; a run without one gets it from its blend first.
-MonoGame's content pipeline doesn't import glTF by default, so it's a plain file, not a content
-name.
-
-Content names use only lower-case letters, digits, `_` and `/`, so MonoGame's content pipeline
-takes them as they are.
+`export/<version>/` holds `manifest.json` and, per asset, its 12 sprites and `model.glb`. The format
+(every manifest key, frames and anchors, how to draw an asset, and the versioning rules) is in
+**[PACK.md](PACK.md)**, the contract with the game.
 
 ## The spec (`game-spec.json`)
 

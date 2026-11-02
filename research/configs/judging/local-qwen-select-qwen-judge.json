@@ -39,6 +39,6 @@
   },
   "concurrency": {
     "select": 4,
-    "judge": 4
+    "judge": 2
   }
 }

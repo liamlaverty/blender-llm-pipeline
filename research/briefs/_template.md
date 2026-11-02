@@ -1,6 +1,7 @@
 <!--
 READ THIS FIRST. This file is the whole guide to writing a brief: the fields below, each with its
-rules and examples, then "How a brief is used", then "Brief sets". Nothing else is needed.
+rules and examples, then "How a brief is used", "Brief sets", "Sending briefs back", and a complete
+worked example at the end. Nothing else is needed.
 
 A brief describes one object for a game: a building, a prop, a structure. A language model reads
 it and writes a Blender script to build the object, from simple shapes in flat colours. The
@@ -20,7 +21,7 @@ TITLE (required): the first line, `# ` then a short name for the object.
 FILE NAME: snake_case, e.g. water_well.md. It becomes the loop's asset file name.
 Copy this file to a new name; files starting with `_` are not treated as briefs.
 Comments like this one are ignored by the parser, so you can keep or delete them.
-Check a brief, or a whole directory of them, with `python -m research.briefs check <path>`.
+We check every brief's format when we receive it, so you don't need to run anything.
 -->
 Tier: easy
 <!--
@@ -79,6 +80,17 @@ Make each part big enough to see. A part thinner than about two outline widths r
 black line: in research renders that's about 0.05 m on a 3 m asset and 1 m on a 100 m one (the
 frame follows the asset's size); in the game it's about 0.5 m at the middle zoom. Give sizes
 ("at least 1.5 m across") for parts that must stay visible.
+
+WINDOWS (and doors) need the most care: they're how a building reads at sprite size, and the most
+common fault is windows in odd places, buried in the wall, sitting on the roof, or missing. Pin
+them down:
+  - how many, in how many rows (one row per storey), and on which face ("on the south front");
+  - a size big enough to read: "at least 1 m wide";
+  - a frame or glass colour that contrasts with the wall: "white-framed", "dark grey frames";
+  - one item per row or per face, not one item for every window on the building.
+  Good: `- three tall sash windows with white frames in a row across the upper storey, evenly spaced`
+  Good: `- one tall sash window with a white frame on each side of the central front door`
+  Bad:  `- windows` (nothing to place, so the model guesses, and often guesses badly)
 -->
 
 Must not include:
@@ -112,10 +124,16 @@ What gets judged. Every brief is graded on:
   Everything except "recognisable" is judged on the object as drawn, even if it's the wrong
   object, so make the "Must include" items about this object's own parts.
 
-What's measured, not judged. The overall size (against `Size:`, within 2× either way) and the
-plot (any part outside it is a rejected run) are measured from the model's output. Framing is
-set automatically from the object's size. Don't ask the judge to check sizes by eye: give sizes
-in `Size:` and `Plot:`, and use sizes in items only to keep parts big enough to see.
+What's measured, not judged. These are measured from the model's output:
+  - the overall size, against `Size:`, within 2× either way;
+  - the plot: any part outside it is a rejected run;
+  - in a set with a height limit (every game set: 20 m), the height: any part higher is a
+    rejected run. The limit counts everything: spires, towers, chimneys, flagpoles, roof ridges.
+Rejected runs are the commonest way good-looking buildings are lost, so leave room: describe
+buildings comfortably under the limit (about 16–18 m at most, including the tallest part), and keep
+porches, wings, chimneys and signs well inside the plot. Framing is set automatically from the
+object's size. Don't ask the judge to check sizes by eye: give sizes in `Size:` and `Plot:`, and
+use sizes in items only to keep parts big enough to see.
 
 What can and can't be built. The model builds from boxes, cylinders, cones, spheres, rings,
 beams, pitched roofs, arches, extruded outlines (flat shapes such as signs, gables and pickets),
@@ -142,17 +160,17 @@ Checklist before you finish:
   - each "Must include" item is one visible thing, big enough to see, and none of them repeats
     a fixed criterion or asks for something that can't be built;
   - each "Must not include" item is something the model might plausibly add, stated plainly;
-  - `python -m research.briefs check <file or directory>` passes.
+  - windows are pinned down (rows, faces, size, contrasting colour), as above;
+  - in a game set: the tallest part, spire included, is well under 20 m, and everything sits at
+    least 1 m inside the plot.
 -->
 
 <!--
 BRIEF SETS
 
-A subdirectory of research/briefs/, such as edinburgh-briefs/ or small-town-briefs/, is a set of
-its own. An experiment runs one set through its config's `brief_dir`, and only that set's briefs.
-
-A set may have a `_set.json` of rules that apply to every brief in it. A brief that breaks one is
-an error in `check`, and can't be run:
+Briefs come in sets: one folder of briefs that are made and reviewed together, such as a town's
+buildings from one era. A set may have a `_set.json` of rules that apply to every brief in it (we
+add it; for a game set, it's the one shown below). A brief that breaks a rule is sent back for a fix:
 
   tile_m         the plot must be square and a whole number of tiles of this size;
                  `check` reports each brief's footprint as n × n tiles
@@ -164,8 +182,8 @@ an error in `check`, and can't be run:
                  is always the widest thing; the plot check covers the width
   tier_balance   false skips the tier-balance warnings, for a set that's unbalanced on purpose
 
-A GAME SET (for the MonoGame city builder; see _notes/autoresearch-impl-plan.data-export.md)
-uses these rules, and these conventions for every brief:
+A GAME SET (for a 2D city-building game drawn on a grid of 8 m dimetric tiles) uses these rules,
+and these conventions for every brief:
 
   _set.json      {"tile_m": 8, "max_height_m": 20, "measured_size": ["height"], "tier_balance": false}
   Plot           square, n × 8 m: 8, 16, 24 or 32 m, so the footprint is 1 × 1 to 4 × 4 tiles
@@ -174,9 +192,57 @@ uses these rules, and these conventions for every brief:
   Centred        the building centred on the tile, with at least 1 m of tile showing on every side
   Front          the main front, with the main entrance, facing south: rotation 0 in the game
                  looks north, so it shows the front
-  Height         2–3 storeys, the odd 4-storey building; nothing over 20 m
+  Height         2–3 storeys, the odd 4-storey building. The limit is 20 m including spires,
+                 towers and chimneys; aim for 16–18 m at most
   Detail         parts at least 0.5 m across, so they read at the middle zoom
-  Tier           mostly easy: the local models do best on simple briefs
+  Tier           mostly easy: simple, chunky buildings work best; save medium and hard for
+                 the few that need them
+-->
 
-research/briefs/small-town-briefs/ is the worked example.
+<!--
+SENDING BRIEFS BACK
+
+  - One `.md` file per brief, named in snake_case after the object (`flat_fronted_town_house.md`),
+    each a copy of this template with the fields filled in.
+  - Group them by set: one folder per set, named after it (`market-town-briefs/`). For a game set
+    we add the `_set.json` above; you don't need to.
+  - About 25–30 briefs per set works well, mostly easy (say 20 easy and 9 medium), with a spread
+    of footprint sizes: a few 1 × 1 and 2 × 2, more 3 × 3 and 4 × 4 for civic buildings.
+  - Optionally, one `_notes.md` in the folder (any name starting with `_`) describing the set's
+    theme, era or town. It's read by people, not by the model.
+  - Every object's name must be unique within the set.
+  We check the format of every brief on receipt and come back with any fixes.
+-->
+
+<!--
+A COMPLETE WORKED EXAMPLE, from a game set. Every line outside this comment would be the brief.
+
+# Flat-fronted town house
+Tier: easy
+
+A traditional two-storey cream-rendered town house with a flat, symmetrical front facing south and
+a flat roof behind a parapet, for a residential street of a small-town city-building game.
+
+Size: a 16 m × 16 m ground tile, 0.2 m thick with its base at ground level; the house about 7 m wide, 10 m deep, 8 m tall.
+Plot: 16 m × 16 m
+
+Must include:
+- a square ground tile, exactly 16 m × 16 m, under the whole asset, surfaced in green lawn with a pale paved path to the front door
+- the building centred on the tile, with at least 1 m of tile showing on every side
+- the main front, with the main entrance, facing south
+- three tall sash windows with white frames in a row across the upper storey, evenly spaced
+- one tall sash window with a white frame on each side of the central front door on the ground floor
+- a flat stone hood over the central front door, held on two square brackets
+- a pale honey stone band running between the two floors of the cream-rendered front
+- a square chimney stack at each end, rising above the parapet
+
+Must not include:
+- any part outside the 16 m × 16 m tile
+- a pitched or sloping roof
+- a projecting bay window or a shopfront
+
+Why it works: it says what the building is and where it goes; the size is well under the 20 m
+limit and leaves a margin inside the plot; each item is one visible thing; the windows are counted,
+placed by storey and given a contrasting frame; and "Must not include" rules out the likely wrong
+turns (a pitched roof, a bay, a shopfront).
 -->
