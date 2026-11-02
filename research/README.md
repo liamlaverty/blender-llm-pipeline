@@ -65,6 +65,11 @@ runs/<id>/<variant>/<slot>/<brief-name>/<UTC>-<nnn>/
 
    Errors name the file, line and field. Warnings about tier balance are expected until the set
    is complete: aim for at least 4 briefs per tier, and no tier over 40% of the set.
+4. **A set of briefs** in its own subdirectory (such as `small-town-briefs/`) can carry a
+   `_set.json` of rules for every brief in it: square plots in whole tiles, a height cap,
+   height-only size checks, no tier-balance warnings. The template's last section, "Brief sets",
+   documents the rules, and the conventions for briefs made for the game (a ground tile per
+   asset, the front facing south, 2–4 storeys).
 
 ## Splitting
 

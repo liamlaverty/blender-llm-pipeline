@@ -2,8 +2,8 @@
 
 Renders assets at the MonoGame city builder's spec: 2:1 dimetric tiles of 8 m, three zooms, four
 rotations, a fixed canvas per footprint size, and the footprint's ground centre on a known pixel.
-The plan is `_notes/autoresearch-impl-plan.data-export.md`. The approval page and the pack come
-later (export-18).
+The plan is `_notes/autoresearch-impl-plan.data-export.md`. Approval and the pack come later
+(export-18).
 
 ```sh
 # One asset, with n × n tiles given directly or taken from a brief's plot; --preview draws it on a tile grid
@@ -19,6 +19,68 @@ Each export is a new directory, `runs/export/<asset>/<UTC>-<nnn>/`, holding:
 | `export.json` | Status, n, the spec and its hash, measured bounds, each zoom's frame (canvas, anchor, scale), the sprites, and any problems |
 | `asset.py`, `blender.log` | The source rendered, and Blender's output |
 | `preview.png` | With `--preview`: every sprite on a drawn tile grid, the footprint shaded |
+
+## Reviewing builders side by side
+
+```sh
+python -m research.export.candidates experiments/local-qwen-game-small-town experiments/local-gemma-game-small-town
+python -m http.server 8000      # from the repo root
+```
+
+Then open <http://localhost:8000/research/export/review.html>. For each brief, it shows the two
+builders in side-by-side columns:
+- every run of each repetition as a thumbnail, marked accepted, outside the plot, framing or
+  error, and selected;
+- the run in view, in its four views, with the reason it was rejected, if it was;
+- in the side panel, both judges' verdicts on the two runs in view, criterion by criterion. Click
+  a cell for the evidence.
+
+The data is `export/staging/candidates.json` (git-ignored). The images are loaded from `runs/`.
+
+## From review to a pack
+
+```sh
+# 1. Stage: export-render every accepted run at game scale (resumable), and rebuild the review data
+BLENDER=scripts/blender-docker python -m research.export.stage experiments/<a> experiments/<b>
+# 2. Review and approve on the page; then "Export approvals.jsonl"
+python -m http.server 8000   # http://localhost:8000/research/export/review.html
+# 3. Pack the approved runs
+BLENDER=scripts/blender-docker python -m research.export.pack --approvals ~/Downloads/approvals.jsonl --version 2026-11-01
+```
+
+- **Stage** renders into `export/staging/renders/` and records each render in
+  `export/staging/exports.json`, against the run, its `asset.py` hash and the spec's hash. The
+  page's **Show: Game tiles** then shows each run on the game's tile grid at every zoom and
+  rotation. `--selected-only` stages just the selector's choices.
+- **Approve** is per brief: one accepted run ships, or the brief is rejected, with an optional
+  note. Only accepted runs whose export passed can be approved. Decisions are kept in the browser
+  until exported; **Import** loads an `approvals.jsonl` back in. Approvals come from a person
+  only: nothing in the code writes one.
+- **Pack** refuses the whole pack, and leaves nothing behind, if any approved run is missing,
+  wasn't accepted, or its `asset.py` has changed since approval (SHA-256), or if a brief is
+  decided twice. It reuses a staged render when the asset and spec match, and otherwise renders
+  afresh. A pack is never overwritten.
+
+### The pack
+
+```
+export/<version>/
+  manifest.json
+  <asset id>/r<rotation>_z<tile px>.png
+```
+
+`manifest.json`:
+
+| Key | What it holds |
+| --- | --- |
+| `schema_version`, `pack_version`, `created` | 1; the `--version`; when it was built |
+| `spec`, `spec_hash` | The game spec the sprites were made for. The game should refuse a pack for another spec |
+| `rotations` | `[{index, view}]`: 0 looking north, 1 east, 2 south, 3 west |
+| `frames` | Per footprint size n and tile width: `canvas` [w, h], `anchor` [x, y] (the footprint's ground centre), `ppm` |
+| `assets` | Per asset: `id`, `title`, `footprint` (n), `height_m`, `sprites` (rotation → tile width → content name, the path without `.png`), `provenance` (builder model, experiment, loop, run, `asset.py` SHA-256, Blender version, samples, view transform), `approval` (approver, time, note, each judge's passes) |
+
+Content names use only lower-case letters, digits, `_` and `/`, so MonoGame's content pipeline
+takes them as they are.
 
 ## The spec (`game-spec.json`)
 

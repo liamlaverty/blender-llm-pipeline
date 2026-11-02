@@ -19,3 +19,6 @@ assetkit-v1-results/
 
 # Calibration images (research/calibration/build_set.py); rebuilt from the runs the manifest names
 research/calibration/set/
+
+# Export staging and packs (research/export): review data, game-scale renders, packs
+/export/

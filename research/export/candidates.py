@@ -1,0 +1,188 @@
+"""Gather finished experiments into one file for the review page: every run of every brief, side by side.
+
+    python -m research.export.candidates experiments/local-qwen-game-small-town experiments/local-gemma-game-small-town
+
+Writes ``export/staging/candidates.json``, which ``research/export/review.html`` reads. For each
+brief, and each experiment (named after its rewriter model), it records:
+- every iteration's run: its status (accepted, outside the plot, framing, or the build error), its
+  four views, its measured size and the SHA-256 of its ``asset.py``;
+- which run the selector chose in each repetition;
+- every judge's verdicts on the runs that were judged;
+- the run's game-scale export, if ``research.export.stage`` made one (``exports.json``).
+
+Images aren't copied: the page loads them from ``runs/`` through the same local server, so
+start it from the repo root (``python -m http.server 8000``). The experiments must use the same
+brief directory.
+"""
+
+import argparse
+import collections
+import hashlib
+import json
+import os
+import sys
+
+from harness import runs
+from harness.loop import default_accept
+
+from research import REPO_ROOT, briefs as briefs_module, checks, config as config_module, feedback, images, rubric
+from research.ledger import Ledger
+
+STAGING_DIR = os.path.join(REPO_ROOT, "export", "staging")
+CANDIDATES_FILE = "candidates.json"
+EXPORTS_FILE = "exports.json"  # run_dir -> its staged export (research.export.stage)
+
+
+def model_name(model):
+    """``qwen/qwen3.8-27b`` → ``Qwen``: a short label for the page."""
+    return model.split("/")[-1].split("-")[0].split(".")[0].rstrip("0123456789").capitalize()
+
+
+def _relative(path):
+    return os.path.relpath(os.path.abspath(path), REPO_ROOT)
+
+
+def _read_jsonl(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def run_status(result, brief):
+    """``(status, reason)``: accepted, outside_plot, framing, or the harness status for a failed render."""
+    if result.get("status") != "ok":
+        lines = (result.get("traceback") or "").strip().splitlines()
+        return result.get("status") or "unknown", lines[-1][:240] if lines else ""
+    if not default_accept(result):
+        metrics = result.get("metrics") or {}
+        return "framing", "coverage {}, clipped {}".format(metrics.get("alpha_coverage"), metrics.get("clipped"))
+    if not checks.accepted(result, brief):
+        plot = briefs_module.footprint(brief)
+        return "outside_plot", "; ".join(feedback.plot_overflow(plot, (result.get("metrics") or {}).get("bounds")))
+    return "accepted", ""
+
+
+def asset_sha256(run_dir):
+    """SHA-256 of a run's ``asset.py``: what an approval is tied to, so a changed file can't ship."""
+    with open(os.path.join(REPO_ROOT, run_dir, runs.SOURCE_FILENAME), "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
+def load_exports(staging_dir=STAGING_DIR):
+    path = os.path.join(staging_dir, EXPORTS_FILE)
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _views(run_dir):
+    try:
+        paths = images.view_paths(os.path.join(REPO_ROOT, run_dir))
+    except FileNotFoundError:
+        return {}
+    return {direction: _relative(path) for direction, path in paths.items()}
+
+
+def experiment_entries(experiment_dir, brief_dir, exports=None):
+    """``(builder, {brief_id: {rep: [run, …]}})`` for one experiment."""
+    exports = exports or {}
+    with open(os.path.join(experiment_dir, "config.json"), encoding="utf-8") as handle:
+        config = json.load(handle)
+    builder_model = config["models"]["rewriter"]["model"]
+    briefs = {brief.id: brief for brief in briefs_module.load_all(brief_dir)}
+    # The selector of a mirrored run is the builder's own model; otherwise take the latest selection.
+    selections = {}
+    for row in _read_jsonl(os.path.join(experiment_dir, "selections.jsonl")):
+        if row["loop"] not in selections or row["model"] == builder_model:
+            selections[row["loop"]] = row
+    judged = collections.defaultdict(dict)  # run_dir -> judge -> judgement
+    for row in _read_jsonl(os.path.join(experiment_dir, "judgements", "absolute.jsonl")):
+        judged[row["run_dir"]][model_name(row["model"])] = {
+            "prompt_version": row["prompt_version"], "roles": row.get("roles", []),
+            "verdicts": [{"criterion": v["criterion"], "verdict": v["verdict"], "evidence": v["evidence"],
+                          "measured": v.get("source") == "measured"} for v in row["verdicts"]]}
+
+    loops = collections.defaultdict(lambda: collections.defaultdict(list))
+    for row in Ledger(os.path.join(experiment_dir, "ledger.jsonl")).rows():
+        if row.get("event") != "iteration" or not row.get("run_dir"):
+            continue
+        brief_id = row["loop"].split("/")[-1]
+        rep = row["loop"].split("/")[1].split("-retry")[0]
+        result = runs.read_result(os.path.join(REPO_ROOT, row["run_dir"]))
+        status, reason = run_status(result, briefs[brief_id])
+        selection = selections.get(row["loop"]) or {}
+        loops[brief_id][rep].append({
+            "loop": row["loop"],
+            "iteration": row["iteration"],
+            "run_dir": row["run_dir"],
+            "status": status,
+            "reason": reason,
+            "selected": selection.get("selected_run") == row["run_dir"],
+            "size": (result.get("metrics") or {}).get("bbox"),
+            "views": _views(row["run_dir"]) if result.get("status") == "ok" else {},
+            "judgements": judged.get(row["run_dir"], {}),
+            "asset_sha256": asset_sha256(row["run_dir"]),
+            "export": exports.get(row["run_dir"]),
+        })
+    return {"experiment": os.path.basename(os.path.normpath(experiment_dir)), "model": builder_model,
+            "builder": model_name(builder_model)}, loops
+
+
+def build(experiment_dirs, out_dir=STAGING_DIR):
+    """Write ``candidates.json`` for these experiments; return its path."""
+    configs = []
+    for experiment_dir in experiment_dirs:
+        with open(os.path.join(experiment_dir, "config.json"), encoding="utf-8") as handle:
+            configs.append(json.load(handle))
+    brief_dirs = {config_module.brief_dir(config) for config in configs}
+    if len(brief_dirs) != 1:
+        raise ValueError("the experiments use different brief directories: {}".format(sorted(brief_dirs)))
+    brief_dir = brief_dirs.pop()
+    set_rules = briefs_module.load_set_rules(brief_dir)
+
+    builders, by_builder = [], []
+    exports = load_exports(out_dir)
+    for experiment_dir in experiment_dirs:
+        builder, loops = experiment_entries(experiment_dir, brief_dir, exports)
+        builders.append(builder)
+        by_builder.append(loops)
+
+    briefs = []
+    for brief in briefs_module.load_all(brief_dir):
+        plot = briefs_module.footprint(brief)
+        tile = set_rules.get("tile_m")
+        briefs.append({
+            "id": brief.id,
+            "title": brief.title,
+            "tier": brief.tier,
+            "markdown": brief.markdown(),
+            "plot": list(plot) if plot else None,
+            "footprint_tiles": int(plot[0] // tile) if plot and tile and plot[0] == plot[1] else None,
+            "criteria": [{"key": c.key, "kind": c.kind, "question": c.question} for c in rubric.criteria(brief)],
+            "builders": [{"reps": {rep: runs_ for rep, runs_ in sorted(loops[brief.id].items())}} for loops in by_builder],
+        })
+    data = {"brief_dir": _relative(brief_dir), "experiments": [_relative(e) for e in experiment_dirs],
+            "builders": builders, "briefs": briefs}
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, CANDIDATES_FILE)
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, indent=1, ensure_ascii=False)
+        handle.write("\n")
+    return path
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="python -m research.export.candidates", description=__doc__.splitlines()[0])
+    parser.add_argument("experiment_dir", nargs="+")
+    parser.add_argument("--out", default=STAGING_DIR)
+    args = parser.parse_args(argv)
+    path = build(args.experiment_dir, args.out)
+    print("{} (open http://localhost:8000/research/export/review.html with `python -m http.server 8000` "
+          "running from the repo root)".format(os.path.relpath(path, os.getcwd())))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

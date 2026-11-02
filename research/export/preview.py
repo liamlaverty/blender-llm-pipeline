@@ -5,7 +5,8 @@
 One row per zoom, one column per rotation, on mid-grey. Under each sprite is a grid of
 (n + 2) × (n + 2) tiles with the n × n footprint shaded, drawn from the same frame numbers the
 sprite was rendered with, so a sprite that's off its tiles shows at once. Writes ``preview.png``
-into the export directory and returns its path.
+(every zoom) and ``preview_z<tile px>.png`` (one row per zoom, for viewing at full size) into the
+export directory, and returns the path of ``preview.png``.
 """
 
 import os
@@ -50,14 +51,8 @@ def panel(sprite_path, frame):
     return image
 
 
-def compose(export_dir):
-    record = read_export(export_dir)
-    frames = {frame["tile_px"]: frame for frame in record["frames"]}
-    rows = []
-    for tile_px in sorted(frames):
-        sprites = sorted((s for s in record["sprites"] if s["tile_px"] == tile_px), key=lambda s: s["rotation"])
-        tiles = [(s, panel(os.path.join(export_dir, s["file"]), frames[tile_px])) for s in sprites]
-        rows.append(tiles)
+def _sheet(rows):
+    """The panels laid out one row per zoom, each labelled with its rotation, view and zoom."""
     width = max(sum(image.width for _, image in row) + PAD * (len(row) + 1) for row in rows)
     height = sum(max(image.height for _, image in row) + PAD * 2 for row in rows) + PAD
     sheet = Image.new("RGBA", (width, height), GREY)
@@ -70,8 +65,19 @@ def compose(export_dir):
             sheet.alpha_composite(image, (x, y + PAD))
             x += image.width + PAD
         y += max(image.height for _, image in row) + PAD * 2
+    return sheet.convert("RGB")
+
+
+def compose(export_dir):
+    record = read_export(export_dir)
+    frames = {frame["tile_px"]: frame for frame in record["frames"]}
+    rows = {}
+    for tile_px in sorted(frames):
+        sprites = sorted((s for s in record["sprites"] if s["tile_px"] == tile_px), key=lambda s: s["rotation"])
+        rows[tile_px] = [(s, panel(os.path.join(export_dir, s["file"]), frames[tile_px])) for s in sprites]
+        _sheet([rows[tile_px]]).save(os.path.join(export_dir, "preview_z{}.png".format(tile_px)))
     path = os.path.join(export_dir, "preview.png")
-    sheet.convert("RGB").save(path)
+    _sheet(list(rows.values())).save(path)
     return path
 
 

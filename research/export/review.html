@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Builder Review</title>
+<style>
+/* Styled after the paint-by-language-model inspector, like research/calibration/label.html. */
+*, :after, :before { box-sizing: border-box; }
+body, h1, h2, h3, h4, p { margin-block: 0; }
+button, input, select { font: inherit; }
+button, h1, h2, h3, h4, input, label { line-height: 1.1; }
+
+:root {
+  --color-background: #fff;
+  --color-text: #0f172a;
+  --color-border: #334155;
+  --color-highlight: #344a22;
+  --color-highlight-text: #fff;
+  --color-element-background: #ffffff;
+  --color-button-background: #f1f5f9;
+  --color-button-text: #0f172a;
+  --color-button-border: #0f172a;
+  --color-button-hover-background: #0f172a;
+  --color-button-hover-text: #f1f5f9;
+  --color-pass: #2dc937;
+  --color-fail: #cc3232;
+  --color-unsure: #e7b416;
+  --color-muted: #94a3b8;
+  --color-render-background: #808080;
+  --space-2xs: 0.25rem;
+  --space-xs: clamp(0.4375rem, 0.42rem + 0.1vw, 0.5rem);
+  --space-s: clamp(0.875rem, 0.83rem + 0.2vw, 1rem);
+  --space-m: clamp(1.3125rem, 1.25rem + 0.29vw, 1.5rem);
+  --size-step-000: clamp(0.694375rem, 0.69rem + 0.04vw, 0.72rem);
+  --size-step-00: clamp(0.833125rem, 0.81rem + 0.1vw, 0.9rem);
+  --size-step-0: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  --size-step-1: clamp(1.2rem, 1.13rem + 0.32vw, 1.40625rem);
+  --leading-standard: 1.4;
+  --font-base: ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
+  --font-medium: 500;
+  --font-bold: 700;
+  --radius-s: 0.2rem;
+  --uppercase-kerning: 0.04ch;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-background: #1e293b;
+    --color-text: #cbd5e1;
+    --color-border: #475569;
+    --color-highlight: #86b05a;
+    --color-highlight-text: #0f172a;
+    --color-element-background: #0f172a;
+    --color-button-background: #1e293b;
+    --color-button-text: #cbd5e1;
+    --color-button-border: #94a3b8;
+    --color-button-hover-background: #cbd5e1;
+    --color-button-hover-text: #0f172a;
+    --color-muted: #64748b;
+  }
+}
+
+html, body { height: 100%; }
+body {
+  background-color: var(--color-background); color: var(--color-text);
+  font-family: var(--font-base); font-size: var(--size-step-0); line-height: var(--leading-standard); margin: 0;
+}
+::selection { background: var(--color-highlight); color: var(--color-highlight-text); }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+[hidden] { display: none !important; }
+.cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+
+.nav-header {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-xs);
+  padding: 0.5rem 1rem; border-bottom: 1px solid var(--color-border); background: var(--color-element-background);
+}
+.nav-logo { font-weight: var(--font-bold); }
+.nav-logo span { font-weight: var(--font-medium); opacity: 0.7; }
+
+.button {
+  align-items: center; display: inline-flex; gap: 0.5ch;
+  background: var(--color-button-background); color: var(--color-button-text);
+  border: 1px solid var(--color-button-border); cursor: pointer;
+  font-size: var(--size-step-00); font-weight: var(--font-bold); letter-spacing: var(--uppercase-kerning);
+  padding: 0.25em 0.5em; filter: drop-shadow(var(--color-button-border) 1px 1px 0);
+}
+.button:hover { background: var(--color-button-hover-background); color: var(--color-button-hover-text); }
+.button:active { transform: scale(99%); }
+.badge {
+  display: inline-block; font-size: var(--size-step-000); font-weight: var(--font-medium);
+  border: 1px solid var(--color-border); border-radius: var(--radius-s); padding: 1px 6px;
+  text-transform: uppercase; letter-spacing: var(--uppercase-kerning); white-space: nowrap;
+}
+.badge.accepted { background: var(--color-pass); border-color: var(--color-pass); color: #0f172a; }
+.badge.outside_plot, .badge.framing { background: var(--color-unsure); border-color: var(--color-unsure); color: #0f172a; }
+.badge.error { background: var(--color-fail); border-color: var(--color-fail); color: #fff; }
+.badge.selected { background: var(--color-highlight); border-color: var(--color-highlight); color: var(--color-highlight-text); }
+.badge.approved { background: var(--color-text); border-color: var(--color-text); color: var(--color-background); }
+.button:disabled { opacity: 0.45; cursor: not-allowed; }
+.button:disabled:hover { background: var(--color-button-background); color: var(--color-button-text); }
+.button.approve.active { background: var(--color-highlight); color: var(--color-highlight-text); border-color: var(--color-highlight); opacity: 1; }
+.nav-header input[type="text"] {
+  width: 10ch; padding: 0.2em 0.4em; font-family: var(--font-mono); font-size: var(--size-step-00);
+  background: var(--color-element-background); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-s);
+}
+.nav-header label { font-size: var(--size-step-00); font-weight: var(--font-medium); }
+
+/* ── Layout: the two builders on the left, the brief and criteria on the right ── */
+.viewer { display: flex; flex-direction: column; height: calc(100vh - 2.6rem); }
+.content-grid { display: flex; flex: 1; overflow: hidden; }
+.left-panel { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.right-panel {
+  width: 460px; min-width: 460px; border-left: 1px solid var(--color-border);
+  overflow-y: auto; background: var(--color-element-background); padding: var(--space-s); font-size: var(--size-step-00);
+}
+.toolbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-s); background: var(--color-element-background); border-bottom: 1px solid var(--color-border);
+}
+.toolbar .sep { width: 1px; height: 24px; background: var(--color-border); }
+.toolbar select {
+  max-width: 28rem; padding: 0.2em 0.4em; font-size: var(--size-step-00);
+  background: var(--color-element-background); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-s);
+}
+.toolbar label { font-size: var(--size-step-000); text-transform: uppercase; letter-spacing: var(--uppercase-kerning); }
+.toolbar .hint { margin-left: auto; font-size: var(--size-step-000); opacity: 0.7; }
+
+.builders { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.builder { padding: var(--space-s); border-right: 1px solid var(--color-border); min-width: 0; }
+.builder:last-child { border-right: none; }
+.builder-head { display: flex; align-items: baseline; gap: var(--space-xs); flex-wrap: wrap; margin-bottom: var(--space-xs); }
+.builder-head h2 { font-size: var(--size-step-1); color: var(--color-highlight); }
+.builder-head .stats { font-family: var(--font-mono); font-size: var(--size-step-000); }
+
+.rep-label { font-size: var(--size-step-000); text-transform: uppercase; letter-spacing: var(--uppercase-kerning); opacity: 0.7; margin: var(--space-xs) 0 var(--space-2xs); }
+.thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); }
+.thumb {
+  border: 1px solid var(--color-border); background: var(--color-element-background); padding: 0; cursor: pointer;
+  text-align: left; color: inherit; display: flex; flex-direction: column; min-width: 0;
+}
+.thumb.focused { outline: 3px solid var(--color-highlight); outline-offset: 1px; }
+.thumb img, .thumb .no-render { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--color-render-background); }
+.thumb .no-render { display: flex; align-items: center; justify-content: center; font-size: var(--size-step-000); color: #fff; padding: var(--space-xs); text-align: center; word-break: break-word; }
+.thumb .meta { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-top: 1px solid var(--color-border); font-size: var(--size-step-000); }
+.thumb .scores { font-family: var(--font-mono); width: 100%; }
+
+.focus { margin-top: var(--space-s); border: 1px solid var(--color-border); }
+.focus-head { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; padding: var(--space-xs); border-bottom: 1px solid var(--color-border); background: var(--color-element-background); font-size: var(--size-step-00); }
+.focus-head .reason { font-family: var(--font-mono); font-size: var(--size-step-000); width: 100%; word-break: break-word; }
+.views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--color-border); }
+.views figure { margin: 0; background: var(--color-render-background); cursor: zoom-in; }
+.views figure.zoomed { grid-column: 1 / -1; cursor: zoom-out; }
+.views img { display: block; width: 100%; height: auto; }
+.views figcaption { font-size: var(--size-step-000); text-transform: uppercase; letter-spacing: var(--uppercase-kerning); padding: 2px var(--space-xs); background: var(--color-element-background); }
+.focus .empty { padding: var(--space-m); text-align: center; opacity: 0.7; font-size: var(--size-step-00); }
+.game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--color-border); }
+.game-grid figure { margin: 0; background: var(--color-render-background); display: flex; flex-direction: column; }
+.game-grid img { display: block; max-width: 100%; height: auto; margin: auto; }
+.game-grid figcaption { font-size: var(--size-step-000); text-transform: uppercase; letter-spacing: var(--uppercase-kerning); padding: 2px var(--space-xs); background: var(--color-element-background); }
+.game-links { font-size: var(--size-step-000); padding: var(--space-xs); border-top: 1px solid var(--color-border); background: var(--color-element-background); }
+.game-links a { color: inherit; }
+
+.footer-strip {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-s); border-top: 1px solid var(--color-border);
+  background: var(--color-element-background); font-size: var(--size-step-000);
+}
+.footer-strip .hint { margin-left: auto; opacity: 0.7; }
+.warning { color: var(--color-fail); font-weight: var(--font-bold); }
+
+/* ── Side panel ─────────────────────────────────────────────────────── */
+.right-panel h2 { font-size: var(--size-step-1); color: var(--color-highlight); margin-bottom: var(--space-xs); }
+.right-panel h3 {
+  font-size: var(--size-step-00); margin: var(--space-s) 0 var(--space-xs); text-transform: uppercase;
+  letter-spacing: var(--uppercase-kerning); border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-xs);
+}
+.meta-row { display: flex; justify-content: space-between; gap: var(--space-xs); font-size: var(--size-step-000); }
+.meta-row .value { font-family: var(--font-mono); }
+.text-box {
+  background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-s);
+  padding: var(--space-xs); font-size: var(--size-step-000); white-space: pre-wrap; word-break: break-word;
+}
+table.criteria { width: 100%; border-collapse: collapse; font-size: var(--size-step-000); }
+table.criteria th, table.criteria td { border: 1px solid var(--color-border); padding: 3px 4px; vertical-align: top; }
+table.criteria th { text-transform: uppercase; letter-spacing: var(--uppercase-kerning); font-weight: var(--font-medium); }
+table.criteria td.verdict { width: 2.6rem; text-align: center; font-family: var(--font-mono); cursor: help; }
+td.verdict.pass { background: var(--color-pass); color: #0f172a; }
+td.verdict.fail { background: var(--color-fail); color: #fff; }
+td.verdict.unsure { background: var(--color-unsure); color: #0f172a; }
+td.verdict.none { color: var(--color-muted); }
+td.verdict.measured { box-shadow: inset 0 0 0 2px var(--color-text); }
+table.criteria tfoot td { font-weight: var(--font-bold); font-family: var(--font-mono); text-align: center; }
+.evidence { margin-top: var(--space-xs); }
+.legend { font-size: var(--size-step-000); opacity: 0.8; margin-top: var(--space-xs); }
+.decision-status { border: 1px solid var(--color-border); border-left-width: 4px; border-radius: var(--radius-s); padding: var(--space-xs); font-size: var(--size-step-00); }
+.decision-status.approve { border-left-color: var(--color-highlight); }
+.decision-status.reject { border-left-color: var(--color-fail); }
+.note {
+  width: 100%; min-height: 3.5em; margin: var(--space-xs) 0; padding: 0.25em 0.4em; font: inherit; font-size: var(--size-step-000);
+  background: var(--color-background); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-s);
+}
+
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-s); height: 70vh; opacity: 0.8; text-align: center; padding: var(--space-m); }
+.empty-state code { font-family: var(--font-mono); font-size: var(--size-step-00); }
+
+@media (max-width: 1100px) {
+  .viewer { height: auto; }
+  .content-grid { flex-direction: column; overflow: visible; }
+  .right-panel { width: 100%; min-width: 0; border-left: none; border-top: 1px solid var(--color-border); }
+}
+@media (max-width: 768px) {
+  .builders { grid-template-columns: 1fr; }
+  .builder { border-right: none; border-bottom: 1px solid var(--color-border); }
+}
+</style>
+</head>
+<body>
+<nav class="nav-header">
+  <div class="nav-logo">Blender LLM Pipeline <span>· Builder review</span></div>
+  <div class="cluster">
+    <label for="approver">Approver</label>
+    <input id="approver" type="text" autocomplete="off">
+    <span class="badge" id="summary"></span>
+  </div>
+</nav>
+
+<div class="empty-state" id="empty" hidden>
+  <p>No candidates loaded</p>
+  <p><code>python -m research.export.candidates experiments/&lt;id&gt; experiments/&lt;id&gt;</code><br>
+     then serve the repo root: <code>python -m http.server 8000</code></p>
+  <small id="empty-detail"></small>
+</div>
+
+<div class="viewer" id="app" hidden>
+  <div class="content-grid">
+    <div class="left-panel">
+      <div class="toolbar">
+        <button type="button" class="button" id="prev" title="Previous brief (←)">← Prev</button>
+        <button type="button" class="button" id="next" title="Next brief (→)">Next →</button>
+        <div class="sep"></div>
+        <select id="brief-select" aria-label="Brief"></select>
+        <div class="sep"></div>
+        <label for="view-select">Show</label>
+        <select id="view-select">
+          <option value="views">Research views</option>
+          <option value="game">Game tiles</option>
+        </select>
+        <span class="hint">← → briefs · click a run to inspect it · click a view to enlarge</span>
+      </div>
+      <div class="builders" id="builders"></div>
+      <div class="footer-strip">
+        <button type="button" class="button" id="export">Export approvals.jsonl</button>
+        <button type="button" class="button" id="import">Import</button>
+        <input type="file" id="import-file" accept=".jsonl,.json,.txt" hidden>
+        <span class="warning" id="storage-warning" hidden>This browser can't save decisions: export before closing.</span>
+        <span class="hint">✓ approved · ✗ rejected · decisions are saved in this browser; export them for research.export.pack</span>
+      </div>
+    </div>
+
+    <aside class="right-panel">
+      <h2 id="brief-title"></h2>
+      <div class="meta-row"><span>Tier</span><span class="value" id="brief-tier"></span></div>
+      <div class="meta-row"><span>Plot</span><span class="value" id="brief-plot"></span></div>
+      <h3>Decision</h3>
+      <p class="decision-status" id="decision-status"></p>
+      <textarea class="note" id="decision-note" placeholder="Note (optional): why this run, or why none"></textarea>
+      <div class="cluster">
+        <button type="button" class="button" id="reject-brief" title="No run of this brief is good enough to ship">Reject brief</button>
+        <button type="button" class="button" id="clear-decision">Clear decision</button>
+      </div>
+      <h3>Criteria, for the runs in view</h3>
+      <div id="criteria"></div>
+      <p class="legend">Each cell is a judge's verdict: P pass, F fail, ? unsure, — not judged (only the first accepted, selected and last runs are). An outlined cell was measured, not judged. Click a cell for the evidence.</p>
+      <div class="text-box evidence" id="evidence" hidden></div>
+      <h3>Brief</h3>
+      <div class="text-box" id="brief-text"></div>
+    </aside>
+  </div>
+</div>
+
+<script type="module">
+  import { init } from "./review.js";
+  init();
+</script>
+</body>
+</html>

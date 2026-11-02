@@ -1,0 +1,126 @@
+"""The review data (research/export/candidates.py) and the review page's helpers. No Blender, no models."""
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from research import REPO_ROOT, RESEARCH_DIR, briefs as briefs_module, rubric
+from research.export import candidates
+from research.ledger import Ledger
+
+BRIEFS = Path(REPO_ROOT) / "research" / "briefs" / "small-town-briefs"
+QWEN, GEMMA = "qwen/qwen3.8-27b", "google/gemma-4-26b-a4b-qat"
+INSIDE = [[-8.0, -8.0, 0.0], [8.0, 8.0, 7.2]]
+OUTSIDE = [[-8.0, -8.5, 0.0], [8.0, 8.0, 7.2]]
+
+
+def _brief_dir(tmp_path):
+    directory = tmp_path / "briefs"
+    directory.mkdir()
+    shutil.copy(BRIEFS / "art_deco_house.md", directory)
+    shutil.copy(BRIEFS / "_set.json", directory)
+    return directory
+
+
+def _run(tmp_path, name, status, bounds=INSIDE, coverage=0.3):
+    run_dir = tmp_path / "runs" / name
+    run_dir.mkdir(parents=True)
+    result = {"status": status, "traceback": None if status == "ok" else "Traceback\nValueError: bevel too large",
+              "metrics": None if status != "ok" else {"alpha_coverage": coverage, "clipped": False,
+                                                        "bbox": [16.0, 16.0, 7.2], "bounds": bounds}}
+    (run_dir / "result.json").write_text(json.dumps(result))
+    (run_dir / "asset.py").write_text("# {}\n".format(name))
+    if status == "ok":
+        for direction in ("north", "east", "south", "west"):
+            (run_dir / "looking-{}".format(direction)).mkdir()
+            Image.new("RGBA", (4, 3)).save(run_dir / "looking-{}".format(direction) / "dimetric.png")
+    return os.path.relpath(run_dir, REPO_ROOT)
+
+
+def _experiment(tmp_path, name, builder, brief_dir):
+    """One loop of art_deco_house: an accepted run, a run outside the plot, and a build error."""
+    experiment = tmp_path / name
+    (experiment / "judgements").mkdir(parents=True)
+    (experiment / "config.json").write_text(json.dumps({"models": {"rewriter": {"model": builder}}, "brief_dir": str(brief_dir)}))
+    ledger = Ledger(experiment / "ledger.jsonl")
+    loop = "B/rep-1/art_deco_house"
+    statuses = [("ok", INSIDE), ("ok", OUTSIDE), ("build_error", None)]
+    run_dirs = [_run(tmp_path, "{}-{}".format(name, i), status, bounds or INSIDE) for i, (status, bounds) in enumerate(statuses, 1)]
+    ledger.event(loop, "loop_started")
+    for index, (run_dir, (status, _)) in enumerate(zip(run_dirs, statuses), 1):
+        ledger.event(loop, "iteration", iteration=index, run_dir=run_dir, status=status)
+    ledger.event(loop, "loop_finished")
+    (experiment / "selections.jsonl").write_text(json.dumps({"loop": loop, "model": builder, "prompt_version": "v2",
+                                                             "selected_run": run_dirs[0]}) + "\n")
+    criteria = rubric.criteria(briefs_module.parse(str(brief_dir / "art_deco_house.md")))
+    rows = []
+    for judge, verdict in ((GEMMA, "pass"), (QWEN, "fail")):
+        rows.append({"run_dir": run_dirs[0], "model": judge, "prompt_version": "v5", "roles": ["selected"],
+                     "verdicts": [{"criterion": c.key, "verdict": verdict, "evidence": "e", "source": judge} for c in criteria]})
+    (experiment / "judgements" / "absolute.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return experiment, run_dirs
+
+
+def test_candidates_gather_both_builders_runs_statuses_and_judgements(tmp_path):
+    brief_dir = _brief_dir(tmp_path)
+    qwen, qwen_runs = _experiment(tmp_path, "qwen-exp", QWEN, brief_dir)
+    gemma, _ = _experiment(tmp_path, "gemma-exp", GEMMA, brief_dir)
+    data = json.loads(Path(candidates.build([str(qwen), str(gemma)], str(tmp_path / "staging"))).read_text())
+    assert [b["builder"] for b in data["builders"]] == ["Qwen", "Gemma"]
+    (brief,) = data["briefs"]
+    assert brief["id"] == "art_deco_house" and brief["footprint_tiles"] == 2 and brief["plot"] == [16.0, 16.0]
+    runs = brief["builders"][0]["reps"]["rep-1"]
+    assert [r["status"] for r in runs] == ["accepted", "outside_plot", "build_error"]
+    assert runs[1]["reason"] == "0.5 m past the south edge"
+    assert runs[2]["reason"] == "ValueError: bevel too large" and runs[2]["views"] == {}
+    assert [r["selected"] for r in runs] == [True, False, False]
+    assert runs[0]["views"]["south"] == os.path.join(qwen_runs[0], "looking-south", "dimetric.png")
+    assert sorted(runs[0]["judgements"]) == ["Gemma", "Qwen"] and runs[1]["judgements"] == {}
+    assert len(runs[0]["asset_sha256"]) == 64 and runs[0]["export"] is None
+
+
+def test_candidates_refuse_experiments_on_different_brief_sets(tmp_path):
+    qwen, _ = _experiment(tmp_path, "qwen-exp", QWEN, _brief_dir(tmp_path))
+    other = tmp_path / "other"
+    shutil.copytree(tmp_path / "briefs", other)
+    gemma, _ = _experiment(tmp_path, "gemma-exp", GEMMA, other)
+    with pytest.raises(ValueError, match="different brief directories"):
+        candidates.build([str(qwen), str(gemma)], str(tmp_path / "staging"))
+
+
+def test_model_names():
+    assert candidates.model_name(QWEN) == "Qwen" and candidates.model_name(GEMMA) == "Gemma"
+    assert candidates.model_name("claude-opus-5-5") == "Claude"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node to run review.js")
+def test_the_review_pages_helpers(tmp_path):
+    brief_dir = _brief_dir(tmp_path)
+    qwen, qwen_runs = _experiment(tmp_path, "qwen-exp", QWEN, brief_dir)
+    gemma, _ = _experiment(tmp_path, "gemma-exp", GEMMA, brief_dir)
+    data = Path(candidates.build([str(qwen), str(gemma)], str(tmp_path / "staging"))).read_text()
+    output = subprocess.run(["node", os.path.join(RESEARCH_DIR, "tests", "review_js_check.mjs"), data],
+                            capture_output=True, text=True, check=True).stdout
+    result = json.loads(output)
+    assert result["judges"] == ["Gemma", "Qwen"]
+    assert result["groups"] == ["accepted", "outside_plot", "framing", "error", "error"]
+    assert result["stats"][0] == {"runs": 3, "accepted": 1, "outside": 1, "framing": 0, "errors": 1, "selected": 1}
+    assert result["focus"][0] == qwen_runs[0], "the selected run is in view first"
+    assert result["columns"] == [[0, "Gemma"], [0, "Qwen"], [1, "Gemma"], [1, "Qwen"]]
+    assert result["first_row"] == ["pass", "fail", "pass", "fail"]
+    total = len(json.loads(data)["briefs"][0]["criteria"])
+    assert result["totals"] == [{"passed": total, "total": total}, {"passed": 0, "total": total}] * 2
+    assert result["pass_count"] == {"passed": 1, "total": 2}
+    (approval,) = [json.loads(line) for line in result["exported"].splitlines()]
+    assert approval == {"brief_id": "art_deco_house", "decision": "approve", "run_dir": qwen_runs[0], "builder": "Qwen",
+                        "experiment": "qwen-exp", "loop": "B/rep-1/art_deco_house", "iteration": 1,
+                        "asset_sha256": candidates.asset_sha256(qwen_runs[0]), "note": "chunky and clear",
+                        "time": "2026-11-01T10:00:00.000Z", "approver": "owner"}
+    assert result["counts"] == {"imported": 1, "skipped": 2} and result["reloaded_export"] == result["exported"]
+    assert json.loads(result["rejected"])["decision"] == "reject" and json.loads(result["rejected"])["run_dir"] is None
+    assert result["can_approve"] == [True, False, False], "only accepted runs whose export isn't rejected"
