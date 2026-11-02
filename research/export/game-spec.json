@@ -5,6 +5,7 @@
   "max_height_m": 20,
   "view_transform": "Filmic",
   "samples": 32,
+  "light_rig": 2,
   "rotations": ["north", "east", "south", "west"],
   "zooms": [
     {"tile_px": 32, "outline_px": 1.0},

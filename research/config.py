@@ -14,7 +14,7 @@ import re
 from research import REPO_ROOT, SEED_PATH
 from research import briefs as briefs_module
 
-VARIANTS = ("A-prime", "B", "C", "D")
+VARIANTS = ("A-prime", "B", "C", "D", "manual")  # manual: hand-written assets (research.manual)
 SEARCH_POLICIES = ("revert_on_regression", "always_latest")
 BRIEF_SETS = ("all", "training", "held_out")
 PRICE_KEYS = ("input", "output", "cache_read", "cache_write")
