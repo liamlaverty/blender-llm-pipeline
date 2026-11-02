@@ -128,6 +128,7 @@ def test_result_json_on_success(two_runs):
         "projection": "dimetric",
         "samples": SMOKE_SAMPLES,
         "azimuth_offset": 45.0,
+        "auto_frame": False,
     }
     assert result["config"] == {"ortho_scale": 6.0, "focus_height": 0.75, "line_thickness": 2.5}
 

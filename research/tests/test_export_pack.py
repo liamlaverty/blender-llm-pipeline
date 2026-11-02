@@ -1,5 +1,6 @@
 """The pack builder: approvals in, sprites and manifest.json out, and every refusal. A fake export stands in for Blender."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -60,9 +61,21 @@ def _approve(run_dir, **changes):
     return record
 
 
-def _build(tmp_path, staging, approvals, calls=None, version="v1"):
+def fake_models(made, works=True):
+    """An ``export_models`` that writes a GLB for each run, as the back-fill would from its blend."""
+    def export_models(run_dirs, log=None):
+        made.extend(run_dirs)
+        if works:
+            for run_dir in run_dirs:
+                Path(run_dir, "asset.glb").write_bytes(b"glTF from the blend")
+        return {run_dir: ("ok", "") if works else ("failed", "couldn't open the blend") for run_dir in run_dirs}
+    return export_models
+
+
+def _build(tmp_path, staging, approvals, calls=None, version="v1", models=None):
     return pack.build(approvals, version, staging_dir=str(staging), packs_dir=str(tmp_path / "packs"),
-                      export=fake_export([] if calls is None else calls), log=lambda *a: None)
+                      export=fake_export([] if calls is None else calls), log=lambda *a: None,
+                      export_models=models or fake_models([]))
 
 
 def test_a_pack_has_every_sprite_and_a_manifest(tmp_path, staged):
@@ -84,6 +97,27 @@ def test_a_pack_has_every_sprite_and_a_manifest(tmp_path, staged):
     assert asset["provenance"]["run_dir"] == qwen_runs[0] and asset["provenance"]["builder"] == "Qwen"
     assert asset["approval"]["approver"] == "owner" and asset["approval"]["judged"]["Gemma"]["passed"] > 0
     assert not (out / "_renders").exists() and not Path(str(out) + ".building").exists()
+    glb = (out / "art_deco_house" / "model.glb").read_bytes()
+    assert glb == Path(candidates.REPO_ROOT, qwen_runs[0], "asset.glb").read_bytes(), "the approved run's own GLB"
+    assert asset["model"] == {"file": "art_deco_house/model.glb", "sha256": hashlib.sha256(glb).hexdigest(),
+                              "axes": "glTF: +Y up, -Z north, metres, origin at the footprint's ground centre"}
+
+
+def test_a_run_without_a_glb_gets_one_from_its_blend(tmp_path, staged):
+    staging, qwen_runs = staged
+    Path(candidates.REPO_ROOT, qwen_runs[0], "asset.glb").unlink()
+    made = []
+    out = Path(_build(tmp_path, staging, _approvals(tmp_path, _approve(qwen_runs[0])), models=fake_models(made)))
+    assert made == [os.path.join(candidates.REPO_ROOT, qwen_runs[0])]
+    assert (out / "art_deco_house" / "model.glb").read_bytes() == b"glTF from the blend"
+
+
+def test_a_run_whose_glb_cant_be_made_is_refused(tmp_path, staged):
+    staging, qwen_runs = staged
+    Path(candidates.REPO_ROOT, qwen_runs[0], "asset.glb").unlink()
+    with pytest.raises(pack.PackError, match="no GLB, and none could be made from its blend"):
+        _build(tmp_path, staging, _approvals(tmp_path, _approve(qwen_runs[0])), models=fake_models([], works=False))
+    assert not (tmp_path / "packs" / "v1").exists()
 
 
 def test_a_rejected_brief_ships_nothing(tmp_path, staged):

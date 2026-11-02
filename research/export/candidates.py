@@ -11,6 +11,7 @@ brief, and each experiment (named after its rewriter model), it records:
 - which run the selector chose in each repetition;
 - every judge's verdicts on the runs that were judged;
 - the run's game-scale export, if ``research.export.stage`` made one (``exports.json``).
+- the run's ``asset.glb``, if it has one, for the page's 3D view.
 
 Images aren't copied: the page loads them from ``runs/`` through the same local server, so
 start it from the repo root (``python -m http.server 8000``). The experiments must use the same
@@ -109,6 +110,12 @@ def _views(run_dir):
     return {direction: _relative(path) for direction, path in paths.items()}
 
 
+def _model(run_dir):
+    """The run's GLB, if it has one (every render since export-18.0, or ``backfill_glb``)."""
+    path = os.path.join(run_dir, runs.GLB_FILENAME)
+    return path if os.path.exists(os.path.join(REPO_ROOT, path)) else None
+
+
 def experiment_entries(experiment_dir, brief_dir, exports=None):
     """``(builder, {brief_id: {rep: [run, …]}})`` for one experiment."""
     exports = exports or {}
@@ -149,6 +156,7 @@ def experiment_entries(experiment_dir, brief_dir, exports=None):
             "judgements": judged.get(row["run_dir"], {}),
             "asset_sha256": asset_sha256(row["run_dir"]),
             "export": exports.get(row["run_dir"]),
+            "model": _model(row["run_dir"]),
         })
     return {"experiment": os.path.basename(os.path.normpath(experiment_dir)), "model": builder_model,
             "builder": model_name(builder_model)}, loops

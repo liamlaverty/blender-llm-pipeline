@@ -18,6 +18,7 @@ Each export is a new directory, `runs/export/<asset>/<UTC>-<nnn>/`, holding:
 | `r<rotation>_z<tile px>.png` | A sprite: RGBA, straight alpha, sRGB. Rotation 0 is looking north, then east, south, west |
 | `export.json` | Status, n, the spec and its hash, measured bounds, each zoom's frame (canvas, anchor, scale), the sprites, and any problems |
 | `asset.py`, `blender.log` | The source rendered, and Blender's output |
+| `asset.glb` | The asset as glTF, as every research run writes it (`scripts/harness/glb.py`) |
 | `preview.png` | With `--preview`: every sprite on a drawn tile grid, the footprint shaded |
 
 ## Reviewing builders side by side
@@ -36,6 +37,20 @@ builders in side-by-side columns:
   a cell for the evidence.
 
 The data is `export/staging/candidates.json` (git-ignored). The images are loaded from `runs/`.
+
+**Show: 3D model** (or `?view=model`) shows each focused run's `asset.glb` in three.js, cel-shaded
+with outlines, on the tile grid with the footprint and an arrow marking south. R0–R3 turn it to the
+game's four rotations, the same for both builders, and dragging and scrolling turn and zoom it.
+It's for inspection, such as checking a front faces south; the sprites are what ship. three.js is
+vendored in `vendor/three/` (see its README). The viewer is `viewer.js`, with its arithmetic in
+`viewer-math.js`.
+
+Runs rendered before GLBs existed have none. Export them from their blends, then rebuild the
+review data:
+
+```sh
+BLENDER=scripts/blender-docker python -m research.export.backfill_glb runs/<experiment>   # ~10 runs a second; resumable
+```
 
 **One set at a time.** `--set <name>` on `candidates`, `stage` and `pack` keeps a set's data in
 `export/staging/<name>/` instead, and the page opens it with `?set=<name>`, for example
@@ -78,6 +93,7 @@ BLENDER=scripts/blender-docker python -m research.export.pack --approvals ~/Down
 export/<version>/
   manifest.json
   <asset id>/r<rotation>_z<tile px>.png
+  <asset id>/model.glb
 ```
 
 `manifest.json`:
@@ -88,7 +104,11 @@ export/<version>/
 | `spec`, `spec_hash` | The game spec the sprites were made for. The game should refuse a pack for another spec |
 | `rotations` | `[{index, view}]`: 0 looking north, 1 east, 2 south, 3 west |
 | `frames` | Per footprint size n and tile width: `canvas` [w, h], `anchor` [x, y] (the footprint's ground centre), `ppm` |
-| `assets` | Per asset: `id`, `title`, `footprint` (n), `height_m`, `sprites` (rotation → tile width → content name, the path without `.png`), `provenance` (builder model, experiment, loop, run, `asset.py` SHA-256, Blender version, samples, view transform), `approval` (approver, time, note, each judge's passes) |
+| `assets` | Per asset: `id`, `title`, `footprint` (n), `height_m`, `sprites` (rotation → tile width → content name, the path without `.png`), `model` (`file`, its `sha256`, and its `axes`: glTF's +Y up and −Z north, in metres, with the origin at the footprint's ground centre), `provenance` (builder model, experiment, loop, run, `asset.py` SHA-256, Blender version, samples, view transform), `approval` (approver, time, note, each judge's passes) |
+
+`model.glb` is the approved run's own `asset.glb`; a run without one gets it from its blend first.
+MonoGame's content pipeline doesn't import glTF by default, so it's a plain file, not a content
+name.
 
 Content names use only lower-case letters, digits, `_` and `/`, so MonoGame's content pipeline
 takes them as they are.

@@ -1,7 +1,11 @@
 // Run by test_export_candidates.py: exercises review.js's pure helpers on a candidates file and
 // prints JSON for Python to check.
 import { allRuns, approvalsFileName, builderStats, canApprove, comparison, dataPath, decide, defaultFocus, emptyState,
-         exportApprovals, importApprovals, judgesIn, passCount, setFromSearch, statusGroup, storageKey } from "../export/review.js";
+         exportApprovals, importApprovals, judgesIn, passCount, setFromSearch, SHOW, statusGroup, storageKey } from "../export/review.js";
+import { blenderToGltf, cameraDirection, gradientTexels, gridCells, gridLines, orthoHalfExtents, southMarker } from "../export/viewer-math.js";
+import { readFileSync } from "node:fs";
+
+const spec = JSON.parse(readFileSync(new URL("../export/game-spec.json", import.meta.url)));
 
 const data = JSON.parse(process.argv[2]);
 const brief = data.briefs[0];
@@ -32,5 +36,15 @@ console.log(JSON.stringify({
   totals: table.totals,
   sets: { default: setRow("?brief=x"), named: setRow("?set=old-town&view=game"),
           bad: ["?set=renders", "?set=../x", "?set=Old"].map(throws) },
+  show: SHOW,
+  viewer: {
+    camera: [0, 1, 2, 3].map((r) => cameraDirection(spec, r)),
+    axes: blenderToGltf([1, 2, 3]),
+    grid: gridLines(gridCells(2), 8),
+    cells: [gridCells(2), gridCells(null)],
+    south: southMarker(2, 8),
+    texels: gradientTexels(),
+    ortho: orthoHalfExtents(10, 4 / 3, 1),
+  },
   pass_count: passCount({ verdicts: [{ verdict: "pass" }, { verdict: "fail" }] }),
 }));

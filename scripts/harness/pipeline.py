@@ -1,4 +1,4 @@
-"""Asset rendering pipeline: build → render → stitch → blend.
+"""Asset rendering pipeline: build → render → stitch → blend → GLB.
 
 Pipeline order is a safety property — do not rearrange.  The asset's
 build() runs before the camera and lights exist, so it cannot clobber them.
@@ -11,7 +11,7 @@ import bpy
 from common import camera as camera_utils
 from common import imaging, materials, render, scene
 from harness import metrics as measure
-from harness import framing, runs, settings
+from harness import framing, glb, runs, settings
 
 PROJECTION_DEFAULT = "dimetric"
 AZIMUTH_OFFSET_DEFAULT = 45.0
@@ -74,10 +74,14 @@ def run(module, config, output_dir, metrics, projection=PROJECTION_DEFAULT,
     # 10. Save blend.
     render.save_blend(output_dir, runs.BLEND_FILENAME)
 
+    # 11. The model as GLB, last, so its glTF materials never reach a render or the blend.
+    model = glb.try_export(built, os.path.join(output_dir, runs.GLB_FILENAME))
+
     return {
         "sheet": runs.SHEET_FILENAME,
         "views": [os.path.relpath(rendered[name], output_dir) for name in VIEW_ORDER],
         "blend": runs.BLEND_FILENAME,
+        **model,
     }
 
 

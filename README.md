@@ -131,12 +131,18 @@ runs/toon-house/20261028T150149Z-000/      UTC start time, then a counter for sa
   looking-west/dimetric.png
   all-directions.png             2x2 contact sheet
   asset.blend                    the rendered scene
+  asset.glb                      the asset's meshes and flat colours as glTF (+Y up, -Z north, metres)
   result.json                    what happened (below)
   blender.log                    Blender's full stdout and stderr
 ```
 
 `result.json` is written even when the run fails. Every field is always present, and is `null` when
 unknown. Paths are relative to the run directory.
+
+`asset.glb` (`scripts/harness/glb.py`) holds only the objects `build()` made, each material a plain
+colour named after its `PALETTE` key. It's written after the blend, and a failure to write it
+leaves the run `ok`, with `model` null and the reason in `model_error`. Runs from before it existed
+get one from their blend with `research.export.backfill_glb`.
 
 ```json
 {
@@ -148,7 +154,8 @@ unknown. Paths are relative to the run directory.
   "blender_version": "3.6.5",
   "render": { "quality": "fast", "projection": "dimetric", "samples": 16, "azimuth_offset": 45.0 },
   "config": { "ortho_scale": 11.8, "focus_height": 1.95, "line_thickness": 3.0 },
-  "outputs": { "sheet": "all-directions.png", "views": ["looking-north/dimetric.png", "..."], "blend": "asset.blend" },
+  "outputs": { "sheet": "all-directions.png", "views": ["looking-north/dimetric.png", "..."], "blend": "asset.blend",
+               "model": "asset.glb", "model_exporter": "3.6.28", "model_error": null },
   "metrics": { "alpha_coverage": 0.2657, "object_count": 62, "polygon_count": 412, "bbox": [6.7, 6.7, 3.9],
                "bounds": [[-3.35, -3.35, 0.0], [3.35, 3.35, 3.9]], "clipped": false }
 }
@@ -281,7 +288,9 @@ scripts/
     runner.py         host-side launcher: allocates a run dir, runs Blender, captures blender.log
     run_asset.py      Blender entrypoint: --asset <file> --out <run dir>; always writes result.json
     contract.py       source guard (check_source), load_asset, validate, CONFIG_SCHEMA
-    pipeline.py       clear → materials → build() → focus → camera → lights → render → sheet → blend
+    pipeline.py       clear → materials → build() → focus → camera → lights → render → sheet → blend → GLB
+    glb.py            the asset as asset.glb: its built objects, materials as flat colours
+    glb_backfill.py   Blender entrypoint: asset.glb for older runs, from their saved blends
     metrics.py        alpha_coverage, edge_contact (clipped), scene_extent (object count, bbox, bounds)
     framing.py        the framing rule: suggested ortho_scale and focus_height for a W × D × H asset; no bpy
     runs.py           run-dir naming and result.json; no bpy, so shared by host and Blender

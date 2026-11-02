@@ -13,28 +13,32 @@ spec match, and rendering afresh otherwise. The pack is ``export/<version>/``:
 
     manifest.json
     <asset id>/r<rotation>_z<tile px>.png       e.g. small_fire_station/r0_z64.png
+    <asset id>/model.glb                        the approved run's GLB (harness.glb)
 
 Names use lower-case letters, digits, ``_`` and ``/`` only, so they're safe as MonoGame content
 names (the path without ``.png``). The pack is built in a temporary directory and renamed into
-place only when every asset has exported, so a refused pack leaves nothing behind.
+place only when every asset has exported, so a refused pack leaves nothing behind. A run
+rendered before GLBs gets one from its saved blend first (``backfill_glb``).
 """
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
 import shutil
 import sys
 
-from harness import export_frame
+from harness import export_frame, glb, runs as harness_runs
 
 from research import REPO_ROOT
-from research.export import candidates
+from research.export import backfill_glb, candidates
 from research.export import render as export_render
 
 PACKS_DIR = os.path.join(REPO_ROOT, "export")
 MANIFEST_FILE = "manifest.json"
+MODEL_FILE = "model.glb"
 SCHEMA_VERSION = 1
 CONTENT_NAME = re.compile(r"^[a-z0-9_]+(/[a-z0-9_]+)*$")
 
@@ -105,7 +109,8 @@ def _judged(run):
 
 
 def build(approvals_path, version, staging_dir=candidates.STAGING_DIR, packs_dir=PACKS_DIR,
-          spec_path=export_render.SPEC_PATH, export=export_render.export, now=None, log=print):
+          spec_path=export_render.SPEC_PATH, export=export_render.export, now=None, log=print,
+          export_models=backfill_glb.export_from_blends):
     """Build ``<packs_dir>/<version>/``; return its path. Raises PackError if anything can't ship."""
     out_dir = os.path.join(packs_dir, version)
     if os.path.exists(out_dir):
@@ -139,7 +144,18 @@ def build(approvals_path, version, staging_dir=candidates.STAGING_DIR, packs_dir
             if result["status"] != "ok" or result.get("spec_hash") != spec_hash:
                 problems.append("{}: export {} ({})".format(brief["id"], result["status"], "; ".join(result.get("problems") or [])))
                 continue
+            model_source = os.path.join(REPO_ROOT, run["run_dir"], harness_runs.GLB_FILENAME)
+            if not os.path.exists(model_source):
+                status, detail = export_models([os.path.join(REPO_ROOT, run["run_dir"])], log=log).get(
+                    os.path.join(REPO_ROOT, run["run_dir"]), ("failed", "no report"))
+                if not os.path.exists(model_source):
+                    problems.append("{}: no GLB, and none could be made from its blend ({})".format(brief["id"], detail))
+                    continue
             os.makedirs(os.path.join(building, brief["id"]))
+            model_path = os.path.join(building, brief["id"], MODEL_FILE)
+            shutil.copyfile(model_source, model_path)
+            with open(model_path, "rb") as handle:
+                model_sha256 = hashlib.sha256(handle.read()).hexdigest()
             sprites = {}
             for sprite in result["sprites"]:
                 shutil.copyfile(os.path.join(export_dir, sprite["file"]), os.path.join(building, brief["id"], sprite["file"]))
@@ -152,6 +168,7 @@ def build(approvals_path, version, staging_dir=candidates.STAGING_DIR, packs_dir
                 "footprint": n,
                 "height_m": round(result["metrics"]["bounds"][1][2], 2),
                 "sprites": sprites,
+                "model": {"file": "{}/{}".format(brief["id"], MODEL_FILE), "sha256": model_sha256, "axes": glb.AXES},
                 "provenance": {
                     "builder": builder["builder"], "model": builder["model"], "experiment": builder["experiment"],
                     "loop": run["loop"], "iteration": run["iteration"], "run_dir": run["run_dir"],

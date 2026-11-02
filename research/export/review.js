@@ -10,7 +10,12 @@
 // an approval.
 //
 // Also kept in localStorage, as conveniences: the approver's name, which brief is open, which run
-// is in view for each builder, and whether research views or game tiles are shown.
+// is in view for each builder, whether research views, game tiles or the 3D model are shown, and
+// the 3D model's rotation.
+//
+// The 3D view (viewer.js, three.js) is imported only when it's chosen. Each focused run with an
+// asset.glb gets a viewer; every render() disposes of the previous ones, so at most two WebGL
+// contexts exist at once.
 
 export const STORAGE_KEY = "builder-review.v1";
 export const DATA_PATH = "/export/staging/candidates.json";
@@ -37,12 +42,14 @@ export function approvalsFileName(set) {
   return set ? "approvals-" + set + ".jsonl" : "approvals.jsonl";
 }
 export const VIEW_ORDER = ["north", "east", "south", "west"];
+export const SHOW = ["views", "game", "model"];
+export const SPEC_PATH = "/research/export/game-spec.json";
 const VERDICT_MARK = { pass: "P", fail: "F", unsure: "?" };
 
 export const DECISIONS = ["approve", "reject"];
 
 export function emptyState() {
-  return { brief: null, focus: {}, view: "views", approver: "owner", decisions: {} };
+  return { brief: null, focus: {}, view: "views", rotation: 0, approver: "owner", decisions: {} };
 }
 
 // Approve ``run`` (from builder k) as the brief's asset, or reject the brief when run is null.
@@ -211,7 +218,7 @@ export async function init(win = window) {
   // ?set=<name>&brief=<id>&view=game opens a given set, brief and view, e.g. from a link.
   const params = new URLSearchParams(win.location.search);
   if (params.get("brief")) state.brief = params.get("brief");
-  if (["views", "game"].includes(params.get("view"))) state.view = params.get("view");
+  if (SHOW.includes(params.get("view"))) state.view = params.get("view");
   let index = Math.max(0, data.briefs.findIndex((b) => b.id === state.brief));
   const persist = () => { $("storage-warning").hidden = saveState(win, key, state); };
 
@@ -291,7 +298,74 @@ export async function init(win = window) {
       element(doc, "span", { class: "scores", text: scoresText(run) })));
   }
 
+  // 3D viewers: those mounted for the current render(), and the ones still to mount once the DOM is in place.
+  let viewers = [];
+  let pendingModels = [];
+  let generation = 0;
+  let specPromise = null;
+  let viewerModule = null;
+
+  function disposeViewers() {
+    generation++;
+    for (const viewer of viewers) viewer.dispose();
+    viewers = [];
+  }
+
+  function setRotation(rotation) {
+    state.rotation = rotation;
+    persist();
+    for (const viewer of viewers) viewer.setRotation(rotation);
+    for (const button of doc.querySelectorAll(".model-rotations button[data-rotation]"))
+      button.classList.toggle("active", Number(button.dataset.rotation) === rotation);
+  }
+
+  async function mountModels(brief) {
+    const mine = generation;
+    const pending = pendingModels;
+    pendingModels = [];
+    if (!pending.length) return;
+    try {
+      viewerModule = viewerModule || await import("./viewer.js");
+      specPromise = specPromise || win.fetch(SPEC_PATH).then((response) => response.json());
+      const spec = await specPromise;
+      for (const { run, stage } of pending) {
+        if (mine !== generation) return;
+        try {
+          const viewer = await viewerModule.mount(stage, {
+            modelUrl: src(run.model), spec, footprintTiles: brief.footprint_tiles, rotation: state.rotation });
+          if (mine !== generation) viewer.dispose();
+          else viewers.push(viewer);
+        } catch (error) {
+          stage.replaceChildren(element(doc, "p", { class: "empty", text: "Couldn't show the model: " + error.message }));
+        }
+      }
+    } catch (error) {
+      for (const { stage } of pending)
+        stage.replaceChildren(element(doc, "p", { class: "empty", text: "Couldn't load the 3D viewer: " + error.message }));
+    }
+  }
+
+  function modelView(run) {
+    if (!run.model) {
+      return element(doc, "p", { class: "empty", text: "No model: this run was rendered before GLBs. " +
+        "Run research.export.backfill_glb on it, then rebuild the review data." });
+    }
+    const stage = element(doc, "div", { class: "model-stage" });
+    pendingModels.push({ run, stage });
+    const buttons = VIEW_ORDER.map((direction, rotation) => element(doc, "button", {
+      type: "button", class: "button" + (rotation === state.rotation ? " active" : ""), "data-rotation": rotation,
+      title: "Game rotation " + rotation + ", looking " + direction, text: "R" + rotation + " " + direction[0].toUpperCase(),
+      onclick: () => setRotation(rotation) }));
+    buttons.push(element(doc, "button", { type: "button", class: "button", text: "Reset", title: "Back to the rotation's view",
+                                         onclick: () => setRotation(state.rotation) }));
+    return element(doc, "div", {}, stage,
+      element(doc, "div", { class: "model-rotations" }, ...buttons),
+      element(doc, "p", { class: "game-links", text: "asset.glb, toon-shaded. R0–R3 are the game's rotations (diagonal, at " +
+        "30°, unlike the research views). Drag to turn, scroll to zoom. The arrow marks south: fronts should face it." }));
+  }
+
   function views(run) {
+    if (state.view === "model") return modelView(run);
     if (state.view === "game") {
       if (run.export?.preview) {
         // The four sprites at the near zoom, at their real size: what the game draws.
@@ -396,6 +470,8 @@ export async function init(win = window) {
     $("evidence").hidden = true;
     decisionPanel(brief);
 
+    disposeViewers();
+    pendingModels = [];
     const focused = brief.builders.map((_, k) => focusFor(brief, k));
     const columns = brief.builders.map((builder, k) => {
       const stats = builderStats(builder);
@@ -414,6 +490,7 @@ export async function init(win = window) {
     });
     $("builders").replaceChildren(...columns);
     $("criteria").replaceChildren(criteriaTable(brief, focused));
+    mountModels(brief);
   }
 
   $("decision-note").addEventListener("change", (event) => {

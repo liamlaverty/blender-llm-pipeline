@@ -1,6 +1,7 @@
 """The review data (research/export/candidates.py) and the review page's helpers. No Blender, no models."""
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -39,6 +40,7 @@ def _run(tmp_path, name, status, bounds=INSIDE, coverage=0.3):
         for direction in ("north", "east", "south", "west"):
             (run_dir / "looking-{}".format(direction)).mkdir()
             Image.new("RGBA", (4, 3)).save(run_dir / "looking-{}".format(direction) / "dimetric.png")
+        (run_dir / "asset.glb").write_bytes(b"glTF " + name.encode())
     return os.path.relpath(run_dir, REPO_ROOT)
 
 
@@ -82,6 +84,7 @@ def test_candidates_gather_both_builders_runs_statuses_and_judgements(tmp_path):
     assert runs[0]["views"]["south"] == os.path.join(qwen_runs[0], "looking-south", "dimetric.png")
     assert sorted(runs[0]["judgements"]) == ["Gemma", "Qwen"] and runs[1]["judgements"] == {}
     assert len(runs[0]["asset_sha256"]) == 64 and runs[0]["export"] is None
+    assert runs[0]["model"] == os.path.join(qwen_runs[0], "asset.glb") and runs[2]["model"] is None
 
 
 def test_candidates_refuse_experiments_on_different_brief_sets(tmp_path):
@@ -140,6 +143,22 @@ def test_the_review_pages_helpers(tmp_path):
     assert result["counts"] == {"imported": 1, "skipped": 2} and result["reloaded_export"] == result["exported"]
     assert json.loads(result["rejected"])["decision"] == "reject" and json.loads(result["rejected"])["run_dir"] is None
     assert result["can_approve"] == [True, False, False], "only accepted runs whose export isn't rejected"
+    assert result["show"] == ["views", "game", "model"]
+    viewer = result["viewer"]
+    spec = json.loads((Path(REPO_ROOT) / "research" / "export" / "game-spec.json").read_text())
+    e = math.radians(spec["elevation_deg"])
+    for rotation, (name, camera) in enumerate(zip(spec["rotations"], viewer["camera"])):
+        # As harness/export.py aims it, in Blender axes, then to glTF's (x, z, -y).
+        a = math.radians({"north": 0, "west": 90, "south": 180, "east": 270}[name] + spec["azimuth_offset_deg"])
+        blender = (math.cos(e) * math.sin(a), -math.cos(e) * math.cos(a), math.sin(e))
+        assert camera == pytest.approx([blender[0], blender[2], -blender[1]], abs=1e-9), rotation
+    assert viewer["camera"][0][2] > 0, "rotation 0 looks north, from the south (glTF +Z)"
+    assert viewer["axes"] == [1, 3, -2]
+    assert viewer["cells"] == [4, 3], "the footprint and a ring of neighbours"
+    xs = sorted({line[0][0] for line in viewer["grid"] if line[0][0] == line[1][0]})
+    assert xs == [-16, -8, 0, 8, 16] and len(viewer["grid"]) == 10
+    assert viewer["south"] == [0, 0, 12], "half a tile south of a 2 × 2 footprint's edge"
+    assert viewer["texels"] == [115, 255] and viewer["ortho"] == pytest.approx([10 * 4 / 3, 10])
     assert result["sets"] == {
         "default": [None, "/export/staging/candidates.json", "builder-review.v1", "approvals.jsonl"],
         "named": ["old-town", "/export/staging/old-town/candidates.json", "builder-review.v1:old-town",

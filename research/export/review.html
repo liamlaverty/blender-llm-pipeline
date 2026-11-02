@@ -164,6 +164,11 @@ body {
 .game-grid figcaption { font-size: var(--size-step-000); text-transform: uppercase; letter-spacing: var(--uppercase-kerning); padding: 2px var(--space-xs); background: var(--color-element-background); }
 .game-links { font-size: var(--size-step-000); padding: var(--space-xs); border-top: 1px solid var(--color-border); background: var(--color-element-background); }
 .game-links a { color: inherit; }
+.model-stage { background: var(--color-render-background); min-height: 6rem; }
+.model-stage canvas { display: block; width: 100%; height: auto; cursor: grab; }
+.model-rotations { display: flex; flex-wrap: wrap; gap: var(--space-2xs); padding: var(--space-xs); border-top: 1px solid var(--color-border); background: var(--color-element-background); }
+.model-rotations .button { padding: 0.1rem 0.5rem; font-size: var(--size-step-000); }
+.model-rotations .button.active { background: var(--color-highlight); color: var(--color-highlight-text); border-color: var(--color-highlight); }
 
 .footer-strip {
   display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs);
@@ -249,6 +254,7 @@ table.criteria tfoot td { font-weight: var(--font-bold); font-family: var(--font
         <select id="view-select">
           <option value="views">Research views</option>
           <option value="game">Game tiles</option>
+          <option value="model">3D model</option>
         </select>
         <span class="hint">← → briefs · click a run to inspect it · click a view to enlarge</span>
       </div>
@@ -283,6 +289,10 @@ table.criteria tfoot td { font-weight: var(--font-bold); font-family: var(--font
   </div>
 </div>
 
+<script type="importmap">
+  { "imports": { "three": "./vendor/three/build/three.module.js",
+                 "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
 <script type="module">
   import { init } from "./review.js";
   init();

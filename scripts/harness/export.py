@@ -12,7 +12,8 @@ footprint's ground centre on a known pixel (``export_frame``). Sprites are
 
 Before rendering, the asset must fit its n × n footprint, centred, above the ground and no taller
 than the spec allows; otherwise the export is ``rejected``, with the reasons, and nothing is
-rendered. A sprite touching its canvas edge is rejected too. ``export.json`` is always written.
+rendered. A sprite touching its canvas edge is rejected too. ``export.json`` is always written. Whenever the asset builds, rejected or not, it
+is also written as ``asset.glb`` (``harness.glb``), after any rendering.
 
 Exit code 0 when the export is ``ok``, non-zero otherwise.
 """
@@ -33,7 +34,7 @@ if _SCRIPTS_DIR not in sys.path:
 
 from common import camera as camera_utils
 from common import cli, render, scene
-from harness import export_frame, framing, runs
+from harness import export_frame, framing, glb, runs
 from harness import metrics as measure
 from harness.contract import load_and_validate
 from harness.pipeline import BuildError, build_scene
@@ -122,6 +123,9 @@ def main():
         "problems": [],
         "frames": [],
         "sprites": [],
+        "model": None,
+        "model_exporter": None,
+        "model_error": None,
         "traceback": None,
     }
     started = time.monotonic()
@@ -134,7 +138,7 @@ def main():
             record["status"] = "contract_error"
             raise
         try:
-            build_scene(module, record["metrics"])
+            built = build_scene(module, record["metrics"])
         except BuildError:
             record["status"] = "build_error"
             raise
@@ -154,6 +158,7 @@ def main():
                 record["status"] = "rejected"
             else:
                 record["status"] = "ok"
+        record.update(glb.try_export(built, os.path.join(out, runs.GLB_FILENAME)))
     except BaseException:
         record["traceback"] = traceback.format_exc()
         print(record["traceback"])

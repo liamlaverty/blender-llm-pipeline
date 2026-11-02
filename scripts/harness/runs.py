@@ -10,6 +10,7 @@ import os
 
 SOURCE_FILENAME = "asset.py"
 BLEND_FILENAME = "asset.blend"
+GLB_FILENAME = "asset.glb"
 SHEET_FILENAME = "all-directions.png"
 RESULT_FILENAME = "result.json"
 LOG_FILENAME = "blender.log"
