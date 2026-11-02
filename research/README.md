@@ -162,6 +162,19 @@ the brief's height limit (added the same day, before v3's first run). Built with
 faced north. `v3` is the default when a config names no rewriter prompt. Runs made before then may not re-render (`research.rerender`), because their `asset.py` uses
 names or arguments that `assetkit` no longer has; their saved images still score as before.
 
+**Concurrency.** LM Studio runs several requests to one loaded model at once (its `parallel`
+setting, 4 by default; load with `{"context_length": 65536, "parallel": 4}`), batching them. Two
+settings use it, and both default to 1 (one call at a time):
+
+- an experiment config's `"concurrency": 3` runs that many loops at once, so one loop's Blender
+  render overlaps another's model call. It only changes speed, so it may change when an
+  experiment resumes;
+- a judging config's `"concurrency": {"select": 4, "judge": 4}` sends that many selector or judge
+  calls at once. Results are written in the order they finish.
+
+Batched answers aren't bit-identical to one-at-a-time answers, which is far below the judges' own
+noise. Set the values back to 1 to undo it.
+
 See `configs/local-qwen-*.json` and `configs/judging/local-gemma.json`. Load **one model at a
 time**: two 27B models at once crashed a 48 GB Mac. So the calibration report's `--selector` pass
 and `research.score --stage select` run with the selector's model loaded, and everything else with

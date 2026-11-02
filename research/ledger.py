@@ -8,6 +8,7 @@ result, the budget cap, loops not run.
 import datetime
 import json
 import os
+import threading
 
 ROLES = ("rewriter", "repair", "critic", "selector", "judge", "event")
 OUTCOMES = ("ok", "rewriter_failure", "judge_failure", "infra_error", "client_error")
@@ -44,9 +45,21 @@ def cost_usd(usage, price):
     return sum((usage.get(key) or 0) * price[rate] for key, rate in _PRICED_USAGE.items()) / 1_000_000
 
 
+# One lock per ledger file, shared by every Ledger object for it: concurrent loops and judge calls
+# (``concurrency`` in the configs) append to the same file from several threads.
+_LOCKS = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+def _lock_for(path):
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(os.path.abspath(path), threading.Lock())
+
+
 class Ledger:
     def __init__(self, path):
         self.path = str(path)
+        self._lock = _lock_for(self.path)
 
     def record(self, **fields):
         unknown = set(fields) - set(FIELDS)
@@ -58,9 +71,10 @@ class Ledger:
             raise ValueError("outcome must be one of {}, got {!r}".format(OUTCOMES, fields["outcome"]))
         row = {field: fields.get(field) for field in FIELDS}
         row["time"] = row["time"] or datetime.datetime.now(datetime.timezone.utc).isoformat()
+        line = json.dumps(row, sort_keys=True) + "\n"
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
-        with open(self.path, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(row, sort_keys=True) + "\n")
+        with self._lock, open(self.path, "a", encoding="utf-8") as handle:
+            handle.write(line)
             handle.flush()
             os.fsync(handle.fileno())
         return row

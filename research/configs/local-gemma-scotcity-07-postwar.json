@@ -30,5 +30,6 @@
       "cache_read": 0,
       "cache_write": 0
     }
-  }
+  },
+  "concurrency": 3
 }

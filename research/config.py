@@ -37,7 +37,10 @@ SCHEMA = {
     "max_tokens": (False, None),       # None: the rewriter's default (64k); local models need less
     "samples": (False, None),          # None: the harness's fast preset
     "timeout": (False, None),          # None: the harness's iteration timeout
+    "concurrency": (False, 1),         # loops run at once (research.experiment); speed only, never frozen
 }
+# Keys that may change when an experiment resumes: they affect cost limits or speed, not results.
+UNFROZEN = ("budget_usd", "concurrency")
 
 _ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 
@@ -127,6 +130,8 @@ def _check(config):
         fail("samples", "must be a positive integer or null")
     if config["timeout"] is not None and not (_number(config["timeout"]) and config["timeout"] > 0):
         fail("timeout", "must be a positive number or null")
+    if not _positive_int(config["concurrency"]):
+        fail("concurrency", "must be a positive integer (loops run at once)")
 
 
 def seed_path(config):
@@ -164,5 +169,10 @@ def resolve_briefs(config, directory=None):
 
 
 def frozen_difference(saved, config):
-    """Keys whose values differ between a saved config and a new one, except ``budget_usd``."""
-    return sorted(key for key in SCHEMA if key != "budget_usd" and saved.get(key) != config.get(key))
+    """Keys whose values differ between a saved config and a new one, except the ``UNFROZEN`` ones.
+
+    A key the saved config predates counts as its default, so adding an optional key to the schema
+    doesn't stop old experiments resuming.
+    """
+    return sorted(key for key in SCHEMA if key not in UNFROZEN
+                  and saved.get(key, SCHEMA[key][1]) != config.get(key, SCHEMA[key][1]))

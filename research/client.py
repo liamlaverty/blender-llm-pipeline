@@ -20,6 +20,7 @@ import dataclasses
 import json
 import os
 import random
+import threading
 import time
 
 from harness.loop import StopLoop
@@ -143,12 +144,15 @@ class ModelClient:
         self.sleep = sleep
         self.clock = clock
         self.rng = rng or random.Random()
+        self._sdk_lock = threading.Lock()
 
     @property
     def sdk(self):
-        if self._sdk is None:
-            self._sdk = default_sdk(self.provider)
-        return self._sdk
+        # Under a lock, so concurrent calls (``concurrency``) share one client; the SDK's client is thread-safe.
+        with self._sdk_lock:
+            if self._sdk is None:
+                self._sdk = default_sdk(self.provider)
+            return self._sdk
 
     def call(self, request, role, loop, iteration=None, run_dir=None, outcome_on_failure="rewriter_failure"):
         """Make one request; return a ``Call``. Raises ``StopLoop`` or ``ClientError`` on API errors."""
@@ -200,12 +204,15 @@ class ModelClient:
         directory = os.path.join(self.experiment_dir, "transcripts", *loop.split("/"))
         os.makedirs(directory, exist_ok=True)
         stem = "{}-{}".format(iteration if iteration is not None else "post", role)
-        path = os.path.join(directory, stem + ".json")
         counter = 1
-        while os.path.exists(path):  # a repair, or a re-run of the same iteration
-            counter += 1
-            path = os.path.join(directory, "{}-{}.json".format(stem, counter))
-        with open(path, "w", encoding="utf-8") as handle:
+        while True:  # a repair, a re-run of the same iteration, or a concurrent call: never overwrite
+            path = os.path.join(directory, stem + (".json" if counter == 1 else "-{}.json".format(counter)))
+            try:
+                handle = open(path, "x", encoding="utf-8")
+                break
+            except FileExistsError:
+                counter += 1
+        with handle:
             json.dump({
                 "request": redact(request),
                 "response": {

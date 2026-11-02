@@ -14,16 +14,18 @@ experiment directory).
 An experiment runs on one Blender version. Before running, the version ``blender --version``
 reports is compared with the ``blender_version`` of the experiment's runs so far: a different one
 is refused (``MixedBlenderError``) unless ``allow_mixed_blender`` is set (``--allow-mixed-blender``)
-or every loop has already finished (nothing would render),
-because a set's runs are compared with each other. Each ``loop_started`` event records the version.
+or every loop has already finished (nothing would render), because a set's runs are compared with
+each other. Each ``loop_started`` event records the version.
 
-Loops run one after another, in the order repetition → brief → variant, so a budget cap stops the
-matrix evenly rather than leaving whole variants unrun. Resuming is safe: finished loops are
+Loops run in the order repetition → brief → variant, ``concurrency`` of them at once (default 1:
+one after another), so a budget cap stops the matrix evenly rather than leaving whole variants
+unrun. Resuming is safe: finished loops are
 skipped, and a loop that was interrupted or stopped by ``infra_aborted`` or ``budget_cap`` is
 restarted from a fresh seed copy in a new retry slot. Only a cell's latest slot counts.
 """
 
 import argparse
+import concurrent.futures
 import functools
 import importlib
 import json
@@ -79,7 +81,7 @@ def cell_states(rows):
 
 
 def freeze_config(config, experiment_dir):
-    """Save the config on the first run; on a resume, refuse any change except ``budget_usd``."""
+    """Save the config on the first run; on a resume, refuse any change except the ``UNFROZEN`` keys."""
     path = os.path.join(experiment_dir, "config.json")
     if os.path.exists(path):
         with open(path, encoding="utf-8") as handle:
@@ -89,7 +91,7 @@ def freeze_config(config, experiment_dir):
             raise config_module.ConfigError(
                 "{} is frozen once loops have started; changed: {}. Start a new experiment id "
                 "instead.".format(_relative(path), changed))
-        if saved["budget_usd"] == config["budget_usd"]:
+        if all(saved.get(key, config_module.SCHEMA[key][1]) == config[key] for key in config_module.UNFROZEN):
             return path
     os.makedirs(experiment_dir, exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
@@ -158,18 +160,18 @@ def run_experiment(config, factory, experiments_root=None, runs_root=None, blend
     budget = config["budget_usd"]
     outcomes = {}
 
-    for variant, rep, brief in matrix(config, brief_list):
+    def run_cell(variant, rep, brief):
+        """Run one cell's loop; return ``(cell, stop reason or "not_run")``, or None if it's already finished."""
         state, slots = cell_states(ledger.rows()).get(
             layout.Loop(config["id"], variant, rep, brief.id).cell, (None, 0))
         if state == "finished":
-            continue
+            return None
         current = layout.Loop(config["id"], variant, rep, brief.id, retry=slots,
                               experiments_root=experiments_root, runs_root_base=runs_root)
         spent = ledger.total_cost()
         if spent >= budget:
             ledger.event(current.key, "not_run", cell=current.cell, reason="budget", spent_usd=spent)
-            outcomes[current.cell] = "not_run"
-            continue
+            return current.cell, "not_run"
 
         layout.prepare(current, seed)
         ledger.event(current.key, "loop_started", cell=current.cell, slot=current.slot, blender_version=blender_version)
@@ -214,7 +216,30 @@ def run_experiment(config, factory, experiments_root=None, runs_root=None, blend
         )
         ledger.event(current.key, "loop_finished", cell=current.cell, stop_reason=outcome.stop_reason,
                      iterations=len(outcome.iterations))
-        outcomes[current.cell] = outcome.stop_reason
+        return current.cell, outcome.stop_reason
+
+    cells = list(matrix(config, brief_list))
+    if config["concurrency"] == 1:
+        done = (run_cell(*cell) for cell in cells)
+        for result in done:
+            if result:
+                outcomes[result[0]] = result[1]
+        return outcomes
+    # Several loops at once: each has its own asset file, runs, rewriter and Blender container, and the
+    # ledger is thread-safe, so while one loop renders, another's model call runs. Cells are submitted
+    # in matrix order, so a budget stop still leaves the matrix nearly even (give or take the loops in
+    # flight; the budget can overshoot by as many).
+    with concurrent.futures.ThreadPoolExecutor(max_workers=config["concurrency"]) as pool:
+        futures = [pool.submit(run_cell, *cell) for cell in cells]
+        try:
+            for future in concurrent.futures.as_completed(futures):
+                result = future.result()
+                if result:
+                    outcomes[result[0]] = result[1]
+        except BaseException:
+            for future in futures:
+                future.cancel()
+            raise
     return outcomes
 
 
