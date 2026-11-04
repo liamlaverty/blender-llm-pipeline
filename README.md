@@ -8,6 +8,25 @@ is used.
 
 ---
 
+## End to end process
+
+- **[human] Write the briefs:** follow `research/briefs/_template.md`, putting one `.md` per object in a set folder under `research/briefs/<set>/`, with a `_set.json` holding the game rules.
+- **Check the briefs:** `python -m research.briefs check research/briefs/<set>`.
+- **[human] Queue:** add a config to `research/configs/` (copy a `local-gemma-scotcity-*` one and change `id` and `brief_dir`).
+- **Build:** `research.experiment run <config> --rewriter research.rewriter:make`. LLM writes an asset file which is rendered by Blender in Docker. Runs two reps of three iterations for each brief. 
+- **Select:** `research.score experiments/<id> --config
+  research/configs/judging/local-gemma-select-qwen-judge.json --stage select`. LLM picks the best accepted run per loop.
+- **Judge:** `research.score experiments/<id> --config
+  research/configs/judging/local-gemma-select-qwen-judge.json --stage judge`. LLM gives pass/fail verdicts per brief item plus 6 fixed criteria.
+- **Prepare the review:** `research.export.candidates experiments/<id> --set <name>` & `research.export.stage`. Prepares assets for review
+- **[human] Review:** `python -m http.server 8000` to serve the review site, open
+  `research/export/review.html?set=<name>`, approve or reject each brief with notes, then export `approvals-<name>.jsonl` into `export/staging/<name>/`.
+- **Pack:** `research.export.pack --set <name> --approvals export/staging/<name>/approvals-<name>.jsonl --version <date-name>`. This writes `export/<version>/` (sprites, `model.glb`, `manifest.json`); the format is in [research/export/PACK.md](research/export/PACK.md).
+- **[human] Copy to monogame:** copy `export/<version>/` into the MonoGame project.
+- **[human] Improve:** turn review notes into brief fixes, re-runs of near misses, or prompt and assetkit changes, each as a new version.
+
+---
+
 ## Requirements
 
 - **Docker Desktop**, with the pinned **Blender 5.2.3** image built (see
