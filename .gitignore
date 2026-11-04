@@ -3,6 +3,7 @@
 
 *.png
 !tests/references/**/*.png
+!README-sample-images/*.png
 *.blend*
 
 __pycache__/

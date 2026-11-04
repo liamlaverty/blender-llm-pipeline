@@ -1,14 +1,86 @@
-# blender llm pipeline
+# Blender LLM Autoresearch Pipeline
 
-Headless Blender scripts that render dimetric ("game isometric") game assets as transparent PNGs
-from the four cardinal directions, in a cel-shaded style with black outlines.
+An [autoresearch](https://github.com/karpathy/autoresearch)-inspired pipeline to produce 3d and 2d assets for videogames, using Blender and Local LLMs via LMStudio. The application currently produceds 2D-from-3D cel-shaded dimetric sprites for a City Builder type game, but can be adapted to produce styles and themes for other games if you need.
 
-Everything runs from the terminal. Blender's GUI is never opened, and no interactive Python console
-is used.
+Here's a petrol station produced from the pipeline:
+
+![A cel-shaded petrol station rendered by Qwen/Gemma](README-sample-images/petrol-station.png "A petrol station, cel-shaded, rendered by the pipeline")
+
+AI was used in the production of the code and assets in this repository. This intro-essay piece was human written, but you can reasonably assume that if you're looking at a code file, it was produced by a language model (a mix of varying tiers of Claude, GLM, and Kimi).
+
+**Why'd I want this?**
+
+I'm building a small economy simulator in monogame. I wanted some cel-shaded dimetric sprites to represent buildings in the simulator, and I wanted those buildings to change over time, in the way a city like Edinburgh or Glasgow has (where economic wealth had a meaningful archetectural impact on the city). I searched for some open-art that fit these requirements, but couldn't find any.
+
+
+**What's autoresearch?**
+
+[Autoresearch](https://github.com/karpathy/autoresearch) is the process by which an AI agent is given a realistic Machine Learning training setup, and is asked to make some code change to it. It runs the model training process for five minutes; checks if the model's loss is improved; and if so incorporates the change into the code. This process is done in a loop. The idea is that you kick this off in the evening, go to bed, and wake up with a meaninfully improved model, alongside a nice log of all the improvements made by the machine.
+
+Autoresearch works *really* well for machine learning tasks, where you've got narrowly defined measurable outcomes. You pull some lever in your code, and your model either improves or regresses, and you can usually see that very early in the training run. 
+
+Karpathy's concept is that you do not touch the python code implementing the training run. You adjust the prompts you pass to the language model, and have the language model pull the levers for you, and auto-incorporate objectively good outcomes.
+
+**Why this approach?**
+
+I've got some experience working in Blender for 3d environments, and I know that you can pass Blender a python file describing a scene, and it'll build the objects within.
+
+![Demo](README-sample-images/output.gif)
+
+
+I know that language models, including smaller quantised models capable of running on consumer hardware via LMStudio, can write python files, and can do some mediocre reasoning in three dimensions; and I know vision language models can inspect pictures, then provide feedback. So all the components are there for me to do some research into "does autoresearch work for 3d-to-2d design tasks?".
+
+I'm interested in the autoresearch paradigm, and how it can be applied to less-objectively measurable domains. There are some bits of 3d modelling which can be objectively measured. For exmaple, in the image below, it's clear that some of the objects have been built out-of-bounds, and this is a yes/no result which can be measured in Blender.
+
+![out of bounds objects](README-sample-images/outside-bounds.png)
+
+However there's lots of the asset-generation pipeline which is less objectively measurable, for exmaple, "do the windows look like they're in the right place relative to each other?" is a statement that can be partly measured in Blender, but needs a visual review to confirm.  See below, Blender is able to describe "yes there are windows, and they're attached where the py script described them to be", but it can't trivially show that the windows are attached to the building in sensible places.
+
+![bad windows](README-sample-images/bad-windows-preview.png)
+
+Then we start getting into some really objective stuff like "does this building suit a Scottish high-victorian era town center office?". That's strictly outside of Blender's capabilities, but it's within the capabilities of a contemporary Vision Language Model (VLM). So we might be able to give a Blender pipeline some superpowers with a little help from a VLM. Below is a high-victorian era baronial style office block.
+
+![high victorian era office building](README-sample-images/high-victorian-era-office-building.png)
+
+
+Importantly, I'm not looking to test the very subjective "does this brutalist building look pretty or ugly?" type questions. I don't have much faith in the aesthetic taste of a Vision Language Model.  I'm wanting to fill the gap at "subjectively objective" questions. 
+
+![brutalist block of flats](README-sample-images/brutalist-block.png)
+
+**How does it work?**
+
+Someone (ideally a human) produces a research brief for an asset which conforms to `research/briefs/_template.md`. The file should contain a simple description of the asset, an outline of its size, colours, etc, and a set of requirements which should be evaluatable with yes/no responses.
+
+Inside of `scripts/assetkit`, we've got a bunch of predefined blender functions to help the lanuage model do common tasks like rotation; placing one object on another; create primative shapes like boxes; and so on. Then there's also a few built-environment specific helpers to assist language models with awkward stuff like overhanging roofs too, which they really struggle to reason about & model in 3d space. 
+
+That brief, and a subset of assetkit functions are sent to a language model running inside LMStudio (I've been using Qwen3.8-27b and Gemma-4-26b). The model is asked to produce a python script which will describe the 3d shape in a way that conforms to blender's `bpy` subset of python. 
+
+There's a Blender container defined in `scripts/blender-docker`. An instance of this machine is instantiated in docker, and the python file is executed in that Blender container's `bpy` environment. Blender then takes four renders of the model from each cardinal direction (N/E/S/W). The model, assets, and renders are exported back to the host machine, and the container is deleted. The pipeline does some housekeeping at this point, making sure the container closed as expected, and recording everything that happened into the experiment ledger.
+
+The assets are then parsed using `research/check.py`, which is a set of checks to verify the objective stuff. This includes verifying the model is within the plot outlined in the brief, and checking if the model is shorter than the simulation's expected maximum height. 
+
+The results of the check are passed back into the language model, and it's asked to modify the python file accordingly, which is then re-rendered, re-checked and re-submitted to this loop. At the moment, this loop happens three times, but that iteration count can be increased if needed.
+
+Once all iterations are complete in a rep, the three generated assets are passed into a judge model. The judge reads the original brief, and compares it to each of the rendered assets. The brief included a bunch of "yes/no" answerable statements like "must include three windows on each of the two floors". These "yes/no" statements help the model reduce its reasoning cost (they're running on my home machine, so I've not got massive reasoning budget here). The judge scores the asset, and selects a best result from the three. The full three iteration cycle is then re-run in a new repetition, so there's multiple groups to be chosen from.
+
+All six asset sets are then staged for human approval. There's a review site (screenshot below) which allows me to look through all of the generated assets and see which is closest to the brief, and best suited to the simulation. 
+
+![review site example showing the steel house](README-sample-images/review-site.png)
+
+I've so far done batches of 20-30 assets, so there's a bunch of stuff to look through and approve here. Once the set of 30 approved images is chosen, there's an export step run, which produces a series of 2d dimetric sprites to be loaded into the simulation (which is a monogame in a private repo elsewhere). Generated assets and sizes are previewed below:
+
+![The steel house ready for import into a monogame](README-sample-images/steel-house-preview.png)
+
+
+**A note on security**
+
+Having the models produce python code, and then executing it in blender is a bit risky, so the repository also contains a `scripts/harness/contract.py`, which attempts to block code that looks like it's trying to escape Blender (like filesystem walks). That code isn't perfect, it's just there to be a low-cost defense against a model anihalating the host by accident. I'm pretty sure something like Mythos/Astra would be able to craft an exploit for this harness if it were asked to. I also run this app in a container, and ideally will move it into `openshell` if I do any further research here.
+
+
 
 ---
 
-## End to end process
+## Running the pipeline end-to-end
 
 - **[human] Write the briefs:** follow `research/briefs/_template.md`, putting one `.md` per object in a set folder under `research/briefs/<set>/`, with a `_set.json` holding the game rules.
 - **Check the briefs:** `python -m research.briefs check research/briefs/<set>`.
