@@ -41,6 +41,7 @@ def _run(tmp_path, name, status, bounds=INSIDE, coverage=0.3):
             (run_dir / "looking-{}".format(direction)).mkdir()
             Image.new("RGBA", (4, 3)).save(run_dir / "looking-{}".format(direction) / "dimetric.png")
         (run_dir / "asset.glb").write_bytes(b"glTF " + name.encode())
+        Image.new("RGBA", (8, 6)).save(run_dir / "all-directions.png")
     return os.path.relpath(run_dir, REPO_ROOT)
 
 
@@ -84,6 +85,7 @@ def test_candidates_gather_both_builders_runs_statuses_and_judgements(tmp_path):
     assert runs[2]["reason"] == "ValueError: bevel too large" and runs[2]["views"] == {}
     assert [r["selected"] for r in runs] == [True, False, False]
     assert runs[0]["views"]["south"] == os.path.join(qwen_runs[0], "looking-south", "dimetric.png")
+    assert runs[0]["overview"] == os.path.join(qwen_runs[0], "all-directions.png") and runs[2]["overview"] is None
     assert sorted(runs[0]["judgements"]) == ["Gemma", "Qwen"] and runs[1]["judgements"] == {}
     assert len(runs[0]["asset_sha256"]) == 64 and runs[0]["export"] is None
     assert runs[0]["model"] == os.path.join(qwen_runs[0], "asset.glb") and runs[2]["model"] is None

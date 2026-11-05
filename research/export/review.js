@@ -286,9 +286,13 @@ export async function init(win = window) {
 
   function thumb(brief, k, run, focused) {
     const group = statusGroup(run.status);
-    const picture = run.views.south
-      ? element(doc, "img", { src: src(run.views.south), alt: "Iteration " + run.iteration + ", looking south", loading: "lazy" })
-      : element(doc, "div", { class: "no-render", text: run.status.replace("_", " ") });
+    // All four views on one sheet, so a long loop can be scanned without clicking each run; the
+    // south view for review data built before sheets were listed.
+    const picture = run.overview
+      ? element(doc, "img", { src: src(run.overview), alt: "Iteration " + run.iteration + ", all four views", loading: "lazy" })
+      : run.views.south
+        ? element(doc, "img", { src: src(run.views.south), alt: "Iteration " + run.iteration + ", looking south", loading: "lazy" })
+        : element(doc, "div", { class: "no-render", text: run.status.replace("_", " ") });
     return element(doc, "button", {
       type: "button", class: "thumb" + (focused ? " focused" : ""), title: run.reason || STATUS_TEXT[group],
       onclick: () => setFocus(brief, k, run.run_dir),
