@@ -11,7 +11,7 @@ from PIL import Image
 
 from research import briefs, images, rubric
 from research.calibration import report
-from research.judge import Judge, JudgeFailure, MEASURED, measured_verdicts, parse_verdicts
+from research.judge import Judge, JudgeFailure, MEASURED, measured_verdicts, parse_judgement, parse_verdicts
 from research.ledger import Ledger
 from research.tests.fakes import FakeSDK, _Stream, message
 from research.client import ModelClient
@@ -192,6 +192,59 @@ def test_judge_failures_are_recorded_as_such(tmp_path):
         judge.absolute(run_dir, _brief(), _result(), "calibration/z")
     outcomes = [row["outcome"] for row in Ledger(tmp_path / "ledger.jsonl").rows()]
     assert outcomes == ["judge_failure", "judge_failure"]
+
+
+# -- the acceptance question (prompt v6 on) -------------------------------------------------------
+
+def _judge_v6(tmp_path, script):
+    settings = dict(SETTINGS, prompts={"judge": "v6"})
+    sdk = FakeSDK(script)
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    client = ModelClient(ledger, str(tmp_path), settings["prices"], sdk=sdk, sleep=lambda s: None)
+    return Judge(settings, ledger, str(tmp_path), client=client), sdk
+
+
+def _reply_v6(verdicts, accept="yes"):
+    return message(text=json.dumps({"verdicts": [{"id": i, "evidence": "seen", "verdict": v}
+                                                 for i, v in enumerate(verdicts, 1)],
+                                    "accept": {"reason": "ready to ship", "verdict": accept}}), model=MODEL)
+
+
+def test_v6_asks_whether_the_judge_would_accept_the_run_and_records_it_apart(tmp_path):
+    run_dir = _views(tmp_path)
+    judge, sdk = _judge_v6(tmp_path, [_reply_v6(["pass"] * 9, accept="No")])
+    judgement = judge.absolute(run_dir, _brief(), _result(), "x")
+    assert judgement["accept"] == {"verdict": "no", "reason": "ready to ship", "source": MODEL}
+    assert "Would you accept this as a finished asset" in sdk.requests[0]["system"][0]["text"]
+    assert [v["criterion"] for v in judgement["verdicts"]] == rubric.keys(_brief()), "not a criterion"
+
+
+def test_v6_reply_without_an_answer_is_retried(tmp_path):
+    run_dir = _views(tmp_path)
+    judge, _ = _judge_v6(tmp_path, [_reply(["pass"] * 9), _reply_v6(["pass"] * 9)])
+    judgement = judge.absolute(run_dir, _brief(), _result(), "x")
+    assert judgement["attempts"] == 2 and "accept" in judgement["errors"][0]
+    assert judgement["accept"]["verdict"] == "yes"
+    with pytest.raises(ValueError, match="maybe"):
+        parse_judgement(json.dumps({"verdicts": [], "accept": {"verdict": "maybe"}}), 0)
+
+
+def test_v6_says_no_by_measurement_when_nothing_rendered(tmp_path):
+    judge, sdk = _judge_v6(tmp_path, [])
+    judgement = judge.absolute(tmp_path, _brief(), dict(_result(), status="build_error"), "x")
+    assert not sdk.requests
+    assert judgement["accept"] == {"verdict": "no", "reason": "the run didn't render: build_error", "source": MEASURED}
+
+
+def test_earlier_judge_prompts_and_the_selector_are_not_asked(tmp_path):
+    from research.select import Selector
+    run_dir = _views(tmp_path)
+    judge, sdk = _judge(tmp_path, [_reply(["pass"] * 9)])
+    assert not judge.asks_accept and "accept" not in judge.absolute(run_dir, _brief(), _result(), "x")
+    assert "<acceptance>" not in sdk.requests[0]["system"][0]["text"]
+    ledger, client = _client(tmp_path, AutoSDK(), "s")
+    selector = Selector(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
+    assert "accept" not in selector.score(run_dir, _brief(), _result(), "x")
 
 
 # -- the report -----------------------------------------------------------------------------------

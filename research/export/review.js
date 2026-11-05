@@ -147,7 +147,8 @@ export function judgesIn(data) {
   return [...names].sort();
 }
 
-// One row per criterion, a cell per (focused run, judge); and the pass totals, in the same order.
+// One row per criterion, a cell per (focused run, judge); the pass totals, and each judge's answer to
+// "would you accept this as finished?" ({verdict, reason, source}, or null), in the same order.
 export function comparison(criteria, focusedRuns, judges) {
   const columns = focusedRuns.flatMap((run, b) => judges.map((judge) => ({ builder: b, judge, run })));
   const rows = criteria.map((criterion) => ({
@@ -158,7 +159,8 @@ export function comparison(criteria, focusedRuns, judges) {
     }),
   }));
   const totals = columns.map(({ run, judge }) => (run?.judgements?.[judge] ? passCount(run.judgements[judge]) : null));
-  return { columns, rows, totals };
+  const accepts = columns.map(({ run, judge }) => run?.judgements?.[judge]?.accept ?? null);
+  return { columns, rows, totals, accepts };
 }
 
 // ── The page ────────────────────────────────────────────────────────────────
@@ -418,7 +420,7 @@ export async function init(win = window) {
   }
 
   function criteriaTable(brief, focused) {
-    const { columns, rows, totals } = comparison(brief.criteria, focused, judges);
+    const { columns, rows, totals, accepts } = comparison(brief.criteria, focused, judges);
     const builderRow = element(doc, "tr", {}, element(doc, "th", { rowspan: 2, text: "Criterion" }));
     focused.forEach((run, k) => builderRow.append(element(doc, "th", {
       colspan: judges.length, text: data.builders[k].builder + (run ? " · " + run.rep + " it " + run.iteration : "") })));
@@ -443,6 +445,26 @@ export async function init(win = window) {
     }
     const foot = element(doc, "tfoot", {}, element(doc, "tr", {}, element(doc, "td", { text: "Passed" }),
       ...totals.map((t) => element(doc, "td", { text: t ? t.passed + "/" + t.total : "—" }))));
+    // The judge's whole-asset call (prompt v6 on). Not a criterion: it isn't in the pass totals.
+    if (accepts.some((a) => a)) {
+      const acceptRow = element(doc, "tr", {}, element(doc, "td", { text: "Accept as finished?",
+        title: "The judge's answer to: would you accept this as a finished asset for the game, as it is?" }));
+      accepts.forEach((accept, i) => {
+        const measured = accept?.source === "measured";
+        const td = element(doc, "td", {
+          class: "verdict " + (accept ? (accept.verdict === "yes" ? "pass" : "fail") : "none") + (measured ? " measured" : ""),
+          text: accept ? accept.verdict : "—",
+          title: accept?.reason || "not asked",
+        });
+        if (accept?.reason) td.addEventListener("click", () => {
+          $("evidence").hidden = false;
+          $("evidence").textContent = data.builders[columns[i].builder].builder + " build, " + columns[i].judge + " judge" +
+            (measured ? " (measured)" : "") + " — accept as finished? " + accept.verdict + ":\n" + accept.reason;
+        });
+        acceptRow.append(td);
+      });
+      foot.append(acceptRow);
+    }
     return element(doc, "table", { class: "criteria" }, element(doc, "thead", {}, builderRow, judgeRow), body, foot);
   }
 

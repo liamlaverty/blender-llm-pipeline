@@ -65,6 +65,7 @@ def _experiment(tmp_path, name, builder, brief_dir, **config):
     for judge, verdict in ((GEMMA, "pass"), (QWEN, "fail")):
         rows.append({"run_dir": run_dirs[0], "model": judge, "prompt_version": "v5", "roles": ["selected"],
                      "verdicts": [{"criterion": c.key, "verdict": verdict, "evidence": "e", "source": judge} for c in criteria]})
+    rows[0].update(prompt_version="v6", accept={"verdict": "yes", "reason": "finished", "source": GEMMA})
     (experiment / "judgements" / "absolute.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     return experiment, run_dirs
 
@@ -176,6 +177,8 @@ def test_the_review_pages_helpers(tmp_path):
     assert result["first_row"] == ["pass", "fail", "pass", "fail"]
     total = len(json.loads(data)["briefs"][0]["criteria"])
     assert result["totals"] == [{"passed": total, "total": total}, {"passed": 0, "total": total}] * 2
+    accept = {"verdict": "yes", "reason": "finished", "source": GEMMA}
+    assert result["accepts"] == [accept, None, accept, None], "Gemma's v6 judgement answered; Qwen's v5 one didn't"
     assert result["pass_count"] == {"passed": 1, "total": 2}
     (approval,) = [json.loads(line) for line in result["exported"].splitlines()]
     assert approval == {"brief_id": "art_deco_house", "decision": "approve", "run_dir": qwen_runs[0], "builder": "Qwen",

@@ -14,6 +14,11 @@ The judge is asked about everything else.
 The judge answers by criterion number, so a model never has to copy a long criterion key back.
 A reply with missing, extra or invalid entries is rejected and asked again once.
 
+From prompt v6, the judge also answers one question about the whole asset: would it accept it as
+finished, as it is (``accept``: yes or no, with a reason). It's recorded beside the verdicts, never
+counted as a criterion, so it changes no selection, pass count or calibration figure. A run that
+didn't render, or built nothing, is a "no" by measurement.
+
 Settings come from a judging config (``research/configs/judging/*.json``)::
 
     {"id": …, "provider": {…}, "prices": {model: {…}},
@@ -56,6 +61,13 @@ OUTPUT_SCHEMA = {
     "required": ["verdicts"],
     "additionalProperties": False,
 }
+ACCEPT_VERDICTS = ("yes", "no")
+ACCEPT_SCHEMA = dict(OUTPUT_SCHEMA, properties=dict(OUTPUT_SCHEMA["properties"], accept={
+    "type": "object",
+    "properties": {"reason": {"type": "string"}, "verdict": {"type": "string", "enum": list(ACCEPT_VERDICTS)}},
+    "required": ["reason", "verdict"],
+    "additionalProperties": False,
+}), required=["verdicts", "accept"])
 
 
 class JudgeFailure(Exception):
@@ -74,22 +86,39 @@ def load_settings(path):
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
 
-def parse_verdicts(text, count):
-    """``{id: (verdict, evidence)}`` for criteria 1…count from the reply, or raise ValueError."""
+def _reply_object(text):
+    """The first ``{"verdicts": [...], …}`` object in the reply, or raise ValueError."""
     text = _THINK.sub("", text).strip()
     decoder = json.JSONDecoder()
-    parsed = None
     for start in (match.start() for match in re.finditer(r"\{", text)):
         try:
             candidate = decoder.raw_decode(text, start)[0]
         except ValueError:
             continue
         if isinstance(candidate, dict) and isinstance(candidate.get("verdicts"), list):
-            parsed = candidate
-            break
-    if parsed is None:
-        raise ValueError("no {\"verdicts\": [...]} object in the reply")
+            return candidate
+    raise ValueError("no {\"verdicts\": [...]} object in the reply")
 
+
+def parse_verdicts(text, count):
+    """``{id: (verdict, evidence)}`` for criteria 1…count from the reply, or raise ValueError."""
+    return _verdicts(_reply_object(text), count)
+
+
+def parse_judgement(text, count):
+    """``(verdicts, accept)``: ``parse_verdicts``'s verdicts, and ``{verdict, reason}`` for the
+    acceptance question (v6 on), or raise ValueError."""
+    parsed = _reply_object(text)
+    accept = parsed.get("accept")
+    if not isinstance(accept, dict):
+        raise ValueError("no \"accept\" object in the reply")
+    verdict = str(accept.get("verdict", "")).strip().lower()
+    if verdict not in ACCEPT_VERDICTS:
+        raise ValueError("accept verdict {!r} isn't one of {}".format(accept.get("verdict"), ACCEPT_VERDICTS))
+    return _verdicts(parsed, count), {"verdict": verdict, "reason": str(accept.get("reason", ""))}
+
+
+def _verdicts(parsed, count):
     found = {}
     for entry in parsed["verdicts"]:
         if not isinstance(entry, dict):
@@ -202,23 +231,37 @@ class VisionModel:
                 errors.append(str(exc))
         raise JudgeFailure("; ".join(errors))
 
-    def score(self, system, turn, run_dir, brief, result, loop_key):
-        """Absolute verdicts for every rubric criterion: measured ones, then the model's for the rest."""
+    def score(self, system, turn, run_dir, brief, result, loop_key, accept=False):
+        """Absolute verdicts for every rubric criterion: measured ones, then the model's for the rest.
+
+        With ``accept``, the prompt also asks the acceptance question, and the answer is returned as
+        ``accept``: ``{verdict, reason, source}``.
+        """
         criteria = rubric.criteria(brief)
         measured, to_ask = measured_verdicts(criteria, result, brief)
         asked, transcripts, errors = [], [], []
+        accepted = None
         if to_ask:
             listing = "\n".join("{}. {}".format(number, criterion.question)
                                 for number, criterion in enumerate(to_ask, 1))
             text = turn.substitute(brief=brief.markdown().rstrip(), scale=describe_scale(result) or "",
                                    criteria=listing)
             request = self.request(system, [{"type": "text", "text": text}]
-                                   + images.view_blocks(run_dir, self.image_scale), OUTPUT_SCHEMA)
-            found, transcripts, errors = self.ask(request, lambda text: parse_verdicts(text, len(to_ask)),
-                                                 loop_key, run_dir)
+                                   + images.view_blocks(run_dir, self.image_scale),
+                                   ACCEPT_SCHEMA if accept else OUTPUT_SCHEMA)
+            if accept:
+                parse = lambda text: parse_judgement(text, len(to_ask))
+            else:
+                parse = lambda text: (parse_verdicts(text, len(to_ask)), None)
+            (found, accepted), transcripts, errors = self.ask(request, parse, loop_key, run_dir)
             asked = [_verdict(criterion, *found[number], self.model) for number, criterion in enumerate(to_ask, 1)]
+            if accepted:
+                accepted["source"] = self.model
+        elif accept:
+            # Nothing to look at: every verdict was measured, with the reason as evidence.
+            accepted = {"verdict": "no", "reason": measured[0]["evidence"], "source": MEASURED}
         by_key = {item["criterion"]: item for item in measured + asked}
-        return {
+        judgement = {
             "model": self.model,
             "prompt_version": self.prompt_version,
             "verdicts": [by_key[criterion.key] for criterion in criteria],
@@ -226,6 +269,9 @@ class VisionModel:
             "errors": errors,
             "transcripts": transcripts,
         }
+        if accept:
+            judgement["accept"] = accepted
+        return judgement
 
 
 WINNERS = ("A", "B", "tie")
@@ -275,6 +321,8 @@ class Judge:
         self.prompt_version = self.vision.prompt_version
         self.system = load_prompt("judge-absolute-system", self.prompt_version).substitute()
         self.turn = load_prompt("judge-absolute-turn", self.prompt_version)
+        # Prompts from v6 ask the acceptance question; earlier ones don't, and their replies have no answer.
+        self.asks_accept = "<acceptance>" in self.system
         # Pairwise has its own prompt version (``prompts.pairwise``, default the judge's) and image
         # layout (``models.judge.pairwise_layout``): "grouped" shows all of A then all of B;
         # "interleaved" shows each view of A beside the same view of B.
@@ -284,12 +332,13 @@ class Judge:
             raise ValueError("pairwise_layout must be one of {}".format(PAIRWISE_LAYOUTS))
 
     def absolute(self, run_dir, brief, result, loop_key):
-        """A judgement: ``{model, prompt_version, verdicts, attempts, errors, transcripts}``.
+        """A judgement: ``{model, prompt_version, verdicts, attempts, errors, transcripts}``, plus
+        ``accept`` when the prompt asks the acceptance question.
 
         One verdict per rubric criterion. Raises JudgeFailure when both attempts give an unusable
         reply. API errors propagate.
         """
-        return self.vision.score(self.system, self.turn, run_dir, brief, result, loop_key)
+        return self.vision.score(self.system, self.turn, run_dir, brief, result, loop_key, accept=self.asks_accept)
 
     def compare(self, first, second, brief, loop_key):
         """One pairwise call with ``first`` shown as A: ``(winner, reasons, transcripts)``, winner A, B or tie.

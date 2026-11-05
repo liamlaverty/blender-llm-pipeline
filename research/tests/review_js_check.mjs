@@ -34,6 +34,7 @@ console.log(JSON.stringify({
   columns: table.columns.map((c) => [c.builder, c.judge]),
   first_row: table.rows[0].cells.map((cell) => cell.verdict),
   totals: table.totals,
+  accepts: table.accepts,
   sets: { default: setRow("?brief=x"), named: setRow("?set=old-town&view=game"),
           bad: ["?set=renders", "?set=../x", "?set=Old"].map(throws) },
   show: SHOW,

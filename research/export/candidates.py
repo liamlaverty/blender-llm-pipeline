@@ -13,7 +13,8 @@ records:
   four views, its measured size and the SHA-256 of its ``asset.py``. A slot a retry replaced is
   listed apart, as e.g. "rep-1 (abandoned)";
 - which run the selector chose in each repetition;
-- every judge's verdicts on the runs that were judged;
+- every judge's verdicts on the runs that were judged, and its answer to "would you accept this as
+  finished?" where its prompt asked (v6 on);
 - the run's game-scale export, if ``research.export.stage`` made one (``exports.json``).
 - the run's ``asset.glb``, if it has one, for the page's 3D view.
 
@@ -140,7 +141,8 @@ def experiment_entries(experiment_dir, brief_dir, exports=None):
         judged[row["run_dir"]][model_name(row["model"])] = {
             "prompt_version": row["prompt_version"], "roles": row.get("roles", []),
             "verdicts": [{"criterion": v["criterion"], "verdict": v["verdict"], "evidence": v["evidence"],
-                          "measured": v.get("source") == "measured"} for v in row["verdicts"]]}
+                          "measured": v.get("source") == "measured"} for v in row["verdicts"]],
+            "accept": row.get("accept")}  # from judge prompt v6: would it accept the run as finished
 
     loops = collections.defaultdict(lambda: collections.defaultdict(list))
     rows = Ledger(os.path.join(experiment_dir, "ledger.jsonl")).rows()
