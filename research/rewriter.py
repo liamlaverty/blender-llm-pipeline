@@ -7,7 +7,8 @@ Modes, from the loop's variant:
   run's status, traceback, metrics, plot check and framing hints, plus an attempt log.
 - **C**: B, plus the previous run's render: the four views and the small copy on mid-grey, after
   the turn's text. Only the latest run's images are sent; earlier runs are in the attempt log as
-  text. If the previous run didn't render, no image is sent, and the turn says so.
+  text. If the previous run didn't render, no image is sent, and the turn says so. When the search
+  policy reverts to an accepted run, that run's render is sent instead, to match the file edited.
 - **D**: C, plus the critic's notes on that render (``research/critic.py``), from a separate call
   at the start of the iteration. The critic's notes go nowhere else.
 
@@ -198,8 +199,9 @@ class Rewriter:
             self.history.append(previous)
         index = len(self.history) + 1
         to_edit, reverted_from = self._source_to_edit(source)
-        view_section, view_blocks = self._render(index)
-        critic_section = self._critic_notes(index) if self.critic else ""
+        shown = self._shown_run(reverted_from)
+        view_section, view_blocks = self._render(shown)
+        critic_section = self._critic_notes(shown, index) if self.critic else ""
         turn = self._turn(to_edit, reverted_from, view_section, critic_section)
         content = [{"type": "text", "text": turn}] + view_blocks if self.mode in SEES_RENDER else turn
         request = self._request(content)
@@ -227,13 +229,18 @@ class Rewriter:
                 return _read(os.path.join(best.run_dir, "asset.py")), best
         return source, None
 
-    def _shown_run(self):
-        """The run C and D show and critique: the latest one, or None before the first render."""
-        return self.history[-1] if self.mode in SEES_RENDER and self.history else None
+    def _shown_run(self, reverted_from=None):
+        """The run C and D show and critique: the one whose file is being edited, or None before the first render.
 
-    def _render(self, index):
-        """``(view_section, image blocks)`` for the turn: the latest run's render in C and D, else nothing."""
-        latest = self._shown_run()
+        That's the latest run, or the accepted run reverted to: notes on a rejected render would
+        describe parts the file being edited may not have.
+        """
+        if self.mode not in SEES_RENDER or not self.history:
+            return None
+        return reverted_from or self.history[-1]
+
+    def _render(self, latest):
+        """``(view_section, image blocks)`` for the turn: ``latest``'s render in C and D, else nothing."""
         if latest is None:
             return "", []
         if latest.result.get("status") != "ok":
@@ -245,9 +252,8 @@ class Rewriter:
                 "on mid-grey, then the looking-south view at a quarter of the size, as a player would see it. "
                 "{}\n</render>\n".format(latest.index, latest.index, scale)), blocks
 
-    def _critic_notes(self, index):
-        """D's critic section: notes on the latest render, from a separate call made now."""
-        latest = self._shown_run()
+    def _critic_notes(self, latest, index):
+        """D's critic section: notes on ``latest``'s render, from a separate call made now."""
         if latest is None:
             return ""
         if latest.result.get("status") != "ok":

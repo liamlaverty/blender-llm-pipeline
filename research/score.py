@@ -6,7 +6,8 @@ For each finished loop:
 
 1. the selector picks a run (``research.select``) and the choice goes to ``selections.jsonl``;
 2. the judge scores, in fresh calls, the first run that rendered, the selected run and the last
-   run (``judgements/absolute.jsonl``);
+   run (``judgements/absolute.jsonl``), plus the loop's first and last N runs with
+   ``--first-iterations N`` and ``--last-iterations N``;
 3. the selected run is compared with the first and with the last (``judgements/pairwise.jsonl``),
    from their absolute judgements: whichever passes more criteria wins
    (``judge.pairwise_from_absolute``). No extra calls, and no order to be biased by.
@@ -89,8 +90,12 @@ def finished_loops(rows, rerendered=None):
     return loops
 
 
-def to_judge(history, selected):
-    """``{role: iteration}`` for the first run that rendered, the selected run and the last run."""
+def to_judge(history, selected, first=0, last=0):
+    """``{role: iteration}`` for the first run that rendered, the selected run and the last run.
+
+    Also the loop's first ``first`` and last ``last`` runs, each as ``it<n>``: where a loop got to an
+    acceptable asset, and where it ended up. A run in both, or already chosen, is judged once.
+    """
     rendered = [item for item in history if item.result.get("status") == "ok"]
     chosen = {}
     if rendered:
@@ -99,6 +104,9 @@ def to_judge(history, selected):
         chosen["selected"] = selected
     if history:
         chosen["last"] = history[-1]
+    for item in history[:first] + (history[-last:] if last else []):
+        if not any(item is other for other in chosen.values()):
+            chosen["it{}".format(item.index)] = item
     return chosen
 
 
@@ -144,11 +152,13 @@ def run_all(jobs, work, done, failed, max_workers):
             raise
 
 
-def score_experiment(experiment_dir, settings, judge=None, selector=None, only=None, stages=STAGES, log=print):
+def score_experiment(experiment_dir, settings, judge=None, selector=None, only=None, stages=STAGES, log=print,
+                     first=0, last=0):
     """Select and/or score every finished loop in ``experiment_dir``. Returns ``{loop: selected run}``.
 
-    Three passes: select every loop that needs it, judge every run that needs it, then derive the
-    pairwise comparisons. The first two send their calls ``workers(settings, stage)`` at a time.
+    Three passes: select every loop that needs it, judge every run that needs it (also each loop's
+    ``first`` and ``last`` runs; see ``to_judge``), then derive the pairwise comparisons. The first
+    two send their calls ``workers(settings, stage)`` at a time.
     """
     rows = Ledger(os.path.join(experiment_dir, "ledger.jsonl")).rows()
     rerendered = load_mapping(experiment_dir)
@@ -208,7 +218,7 @@ def score_experiment(experiment_dir, settings, judge=None, selector=None, only=N
         if loop_key not in selections:
             continue
         by_run = {_relative(item.run_dir): item for item in history}
-        chosen = to_judge(history, by_run.get(selections[loop_key]["selected_run"]))
+        chosen = to_judge(history, by_run.get(selections[loop_key]["selected_run"]), first, last)
         chosen_by_loop[loop_key] = (chosen, by_run.get(selections[loop_key]["selected_run"]))
         for item in chosen.values():
             run = _relative(item.run_dir)
@@ -259,10 +269,17 @@ def main(argv=None):
     parser.add_argument("--config", required=True, help="a judging config, e.g. research/configs/judging/local-gemma.json")
     parser.add_argument("--only", help="comma-separated loop keys, e.g. B/rep-1/bank")
     parser.add_argument("--stage", choices=STAGES, help="run one stage only (default: both)")
+    parser.add_argument("--first-iterations", type=int, default=0, metavar="N",
+                        help="also judge each loop's first N runs")
+    parser.add_argument("--last-iterations", type=int, default=0, metavar="N",
+                        help="also judge each loop's last N runs (a run in both is judged once)")
     args = parser.parse_args(argv)
+    if args.first_iterations < 0 or args.last_iterations < 0:
+        parser.error("--first-iterations and --last-iterations can't be negative")
     score_experiment(args.experiment_dir, load_settings(args.config),
                      only=set(args.only.split(",")) if args.only else None,
-                     stages=(args.stage,) if args.stage else STAGES)
+                     stages=(args.stage,) if args.stage else STAGES,
+                     first=args.first_iterations, last=args.last_iterations)
     return 0
 
 

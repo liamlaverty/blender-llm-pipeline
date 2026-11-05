@@ -4,10 +4,14 @@
 
 Writes ``export/staging/candidates.json``, which ``research/export/review.html`` reads; with
 ``--set <name>``, ``export/staging/<name>/candidates.json``, which the page opens with
-``?set=<name>``, so each brief set keeps its own review data and approvals. For each
-brief, and each experiment (named after its rewriter model), it records:
+``?set=<name>``, so each brief set keeps its own review data and approvals. Only the briefs the
+experiments ran are listed: every brief in the directory, unless each config names its briefs. For
+each brief, and each experiment (named after its rewriter model, plus its variants, then
+"thinking", then its iterations per loop, as far as that's needed to tell experiments apart), it
+records:
 - every iteration's run: its status (accepted, outside the plot, framing, or the build error), its
-  four views, its measured size and the SHA-256 of its ``asset.py``;
+  four views, its measured size and the SHA-256 of its ``asset.py``. A slot a retry replaced is
+  listed apart, as e.g. "rep-1 (abandoned)";
 - which run the selector chose in each repetition;
 - every judge's verdicts on the runs that were judged;
 - the run's game-scale export, if ``research.export.stage`` made one (``exports.json``).
@@ -139,11 +143,13 @@ def experiment_entries(experiment_dir, brief_dir, exports=None):
                           "measured": v.get("source") == "measured"} for v in row["verdicts"]]}
 
     loops = collections.defaultdict(lambda: collections.defaultdict(list))
-    for row in Ledger(os.path.join(experiment_dir, "ledger.jsonl")).rows():
+    rows = Ledger(os.path.join(experiment_dir, "ledger.jsonl")).rows()
+    abandoned = _abandoned_loops(rows)
+    for row in rows:
         if row.get("event") != "iteration" or not row.get("run_dir"):
             continue
         brief_id = row["loop"].split("/")[-1]
-        rep = row["loop"].split("/")[1].split("-retry")[0]
+        rep = row["loop"].split("/")[1].split("-retry")[0] + (" (abandoned)" if row["loop"] in abandoned else "")
         result = runs.read_result(os.path.join(REPO_ROOT, row["run_dir"]))
         status, reason = run_status(result, briefs[brief_id])
         selection = selections.get(row["loop"]) or {}
@@ -165,6 +171,42 @@ def experiment_entries(experiment_dir, brief_dir, exports=None):
             "builder": model_name(builder_model)}, loops
 
 
+def _abandoned_loops(rows):
+    """Loop keys a retry replaced: only a cell's latest slot counts (``research.experiment``)."""
+    latest, cells = {}, {}
+    for row in rows:
+        cell = (row.get("detail") or {}).get("cell")
+        if row.get("event") == "loop_started" and cell:
+            latest[cell] = row["loop"]
+            cells[row["loop"]] = cell
+    return {loop for loop, cell in cells.items() if latest[cell] != loop}
+
+
+def _briefs_run(configs):
+    """The brief ids the experiments ran, or None when any of them ran a whole set ("all" or a split)."""
+    named = set()
+    for config in configs:
+        if not isinstance(config.get("briefs"), list):
+            return None
+        named.update(config["briefs"])
+    return named
+
+
+def _distinguish(builders, configs):
+    """Tell apart experiments with the same rewriter model: by variants ("Gemma D", "Gemma B"), then by
+    thinking, then by iterations per loop ("Gemma D thinking 60 it")."""
+    def thinking(config):
+        return ((config.get("models") or {}).get("rewriter") or {}).get("thinking") == "adaptive"
+
+    for suffix in (lambda config: " " + "/".join(config["variants"]) if config.get("variants") else "",
+                   lambda config: " thinking" if thinking(config) else "",
+                   lambda config: " {} it".format(config["iterations"]) if config.get("iterations") else ""):
+        labels = collections.Counter(builder["builder"] for builder in builders)
+        for builder, config in zip(builders, configs):
+            if labels[builder["builder"]] > 1:
+                builder["builder"] += suffix(config)
+
+
 def build(experiment_dirs, out_dir=STAGING_DIR):
     """Write ``candidates.json`` for these experiments; return its path."""
     configs = []
@@ -183,9 +225,13 @@ def build(experiment_dirs, out_dir=STAGING_DIR):
         builder, loops = experiment_entries(experiment_dir, brief_dir, exports)
         builders.append(builder)
         by_builder.append(loops)
+    _distinguish(builders, configs)
 
     briefs = []
+    named = _briefs_run(configs)
     for brief in briefs_module.load_all(brief_dir):
+        if named is not None and brief.id not in named:
+            continue
         plot = briefs_module.footprint(brief)
         tile = set_rules.get("tile_m")
         briefs.append({

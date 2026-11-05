@@ -44,11 +44,12 @@ def _run(tmp_path, name, status, bounds=INSIDE, coverage=0.3):
     return os.path.relpath(run_dir, REPO_ROOT)
 
 
-def _experiment(tmp_path, name, builder, brief_dir):
+def _experiment(tmp_path, name, builder, brief_dir, **config):
     """One loop of art_deco_house: an accepted run, a run outside the plot, and a build error."""
     experiment = tmp_path / name
     (experiment / "judgements").mkdir(parents=True)
-    (experiment / "config.json").write_text(json.dumps({"models": {"rewriter": {"model": builder}}, "brief_dir": str(brief_dir)}))
+    (experiment / "config.json").write_text(json.dumps(
+        {"models": {"rewriter": {"model": builder}}, "brief_dir": str(brief_dir), **config}))
     ledger = Ledger(experiment / "ledger.jsonl")
     loop = "B/rep-1/art_deco_house"
     statuses = [("ok", INSIDE), ("ok", OUTSIDE), ("build_error", None)]
@@ -85,6 +86,47 @@ def test_candidates_gather_both_builders_runs_statuses_and_judgements(tmp_path):
     assert sorted(runs[0]["judgements"]) == ["Gemma", "Qwen"] and runs[1]["judgements"] == {}
     assert len(runs[0]["asset_sha256"]) == 64 and runs[0]["export"] is None
     assert runs[0]["model"] == os.path.join(qwen_runs[0], "asset.glb") and runs[2]["model"] is None
+
+
+def test_experiments_with_one_model_are_told_apart_and_only_their_briefs_are_listed(tmp_path):
+    brief_dir = _brief_dir(tmp_path)
+    shutil.copy(BRIEFS / "brick_warehouse.md", brief_dir)
+    critic, _ = _experiment(tmp_path, "critic-exp", GEMMA, brief_dir, variants=["D"], briefs=["art_deco_house"])
+    control, _ = _experiment(tmp_path, "control-exp", GEMMA, brief_dir, variants=["B"], briefs=["art_deco_house"])
+    data = json.loads(Path(candidates.build([str(critic), str(control)], str(tmp_path / "staging"))).read_text())
+    assert [b["builder"] for b in data["builders"]] == ["Gemma D", "Gemma B"]
+    assert [b["id"] for b in data["briefs"]] == ["art_deco_house"], "brick_warehouse wasn't run"
+
+    thinking, _ = _experiment(tmp_path, "thinking-exp", GEMMA, brief_dir, variants=["D"], briefs=["art_deco_house"],
+                              models={"rewriter": {"model": GEMMA, "thinking": "adaptive"}})
+    data = json.loads(Path(candidates.build([str(critic), str(control), str(thinking)],
+                                            str(tmp_path / "staging"))).read_text())
+    assert [b["builder"] for b in data["builders"]] == ["Gemma D", "Gemma B", "Gemma D thinking"]
+
+    longer, _ = _experiment(tmp_path, "longer-exp", GEMMA, brief_dir, variants=["D"], briefs=["art_deco_house"],
+                            iterations=60, models={"rewriter": {"model": GEMMA, "thinking": "adaptive"}})
+    (thinking / "config.json").write_text(json.dumps(dict(json.loads((thinking / "config.json").read_text()), iterations=10)))
+    data = json.loads(Path(candidates.build([str(thinking), str(longer)], str(tmp_path / "staging"))).read_text())
+    assert [b["builder"] for b in data["builders"]] == ["Gemma D thinking 10 it", "Gemma D thinking 60 it"]
+
+    whole_set, _ = _experiment(tmp_path, "whole-set-exp", QWEN, brief_dir, variants=["B"], briefs="all")
+    data = json.loads(Path(candidates.build([str(critic), str(whole_set)], str(tmp_path / "staging"))).read_text())
+    assert [b["builder"] for b in data["builders"]] == ["Gemma", "Qwen"], "different models keep their plain names"
+    assert [b["id"] for b in data["briefs"]] == ["art_deco_house", "brick_warehouse"]
+
+
+def test_a_slot_a_retry_replaced_is_listed_apart(tmp_path):
+    experiment, first_runs = _experiment(tmp_path, "gemma-exp", GEMMA, _brief_dir(tmp_path))
+    ledger = Ledger(experiment / "ledger.jsonl")
+    cell, retry = "B/rep-1/art_deco_house", "B/rep-1-retry-1/art_deco_house"
+    retry_run = _run(tmp_path, "gemma-exp-retry", "ok")
+    ledger.event(cell, "loop_started", cell=cell, slot="rep-1")
+    ledger.event(retry, "loop_started", cell=cell, slot="rep-1-retry-1")
+    ledger.event(retry, "iteration", iteration=1, run_dir=retry_run, status="ok")
+    data = json.loads(Path(candidates.build([str(experiment)], str(tmp_path / "staging"))).read_text())
+    reps = data["briefs"][0]["builders"][0]["reps"]
+    assert [r["run_dir"] for r in reps["rep-1"]] == [retry_run]
+    assert [r["run_dir"] for r in reps["rep-1 (abandoned)"]] == first_runs
 
 
 def test_candidates_refuse_experiments_on_different_brief_sets(tmp_path):

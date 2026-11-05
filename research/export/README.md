@@ -2,8 +2,6 @@
 
 Renders assets at the MonoGame city builder's spec: 2:1 dimetric tiles of 8 m, three zooms, four
 rotations, a fixed canvas per footprint size, and the footprint's ground centre on a known pixel.
-The plan is `_notes/autoresearch-impl-plan.data-export.md`. Approval and the pack come later
-(export-18).
 
 ```sh
 # One asset, with n × n tiles given directly or taken from a brief's plot; --preview draws it on a tile grid

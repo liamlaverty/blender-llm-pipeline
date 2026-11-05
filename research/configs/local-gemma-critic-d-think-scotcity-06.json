@@ -1,0 +1,45 @@
+{
+  "id": "local-gemma-critic-d-think-scotcity-06",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "council_semi",
+    "curved_balcony_flats",
+    "art_deco_factory"
+  ],
+  "brief_dir": "research/briefs/small-town-edinburgh-briefs/scotcity-06-interwar-briefs",
+  "iterations": 10,
+  "budget_usd": 1.0,
+  "provider": {
+    "base_url": "http://127.0.0.1:1234",
+    "api_key": "lm-studio",
+    "timeout_s": 3600
+  },
+  "max_tokens": 16000,
+  "concurrency": 2,
+  "models": {
+    "rewriter": {
+      "model": "google/gemma-4-26b-a4b-qat",
+      "thinking": "adaptive"
+    },
+    "critic": {
+      "model": "google/gemma-4-26b-a4b-qat",
+      "thinking": "adaptive",
+      "max_tokens": 6000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v3",
+    "critic": "v2"
+  },
+  "prices": {
+    "google/gemma-4-26b-a4b-qat": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0,
+      "cache_write": 0
+    }
+  }
+}

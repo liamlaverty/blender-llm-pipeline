@@ -259,6 +259,19 @@ def test_c_and_d_say_when_the_previous_run_did_not_render(tmp_path):
     assert "The reviewer had nothing to look at" in _turn(seen["D"][-1])
 
 
+def test_d_shows_and_critiques_the_run_it_reverts_to(tmp_path):
+    script = [message(source=GOOD), _critic_reply(), message(source=GOOD), _critic_reply(), message(source=GOOD)]
+    rewrite, sdk = _rewriter(tmp_path, script, variant="D", prices=CRITIC_PRICES)
+    accepted, rejected = GOOD + "# accepted version\n", GOOD + "# rejected version\n"
+    rewrite(SEED, None)
+    rewrite(accepted, _run(tmp_path, 1, accepted))
+    rewrite(rejected, _run(tmp_path, 2, rejected, coverage=0.01))
+    turn = _turn(sdk.requests[-1])
+    assert "# accepted version" in turn and "# rejected version" not in turn
+    assert '<render iteration="1">' in turn and '<critic_notes iteration="1">' in turn
+    assert "reviewer looked at iteration 1's render" in turn
+
+
 def test_a_failed_critic_leaves_the_rewriter_running(tmp_path):
     garbled = message(text="no notes here", model="claude-sonnet-5-5")
     rewrite, sdk = _rewriter(tmp_path, [message(source=GOOD), garbled, garbled, message(source=GOOD)],

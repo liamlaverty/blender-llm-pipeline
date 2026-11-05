@@ -387,6 +387,29 @@ def test_score_selects_judges_and_compares_then_resumes(tmp_path):
     assert len(sdk.requests) == calls  # everything was already done
 
 
+def test_score_can_judge_a_loops_first_and_last_runs(tmp_path):
+    from research import score
+    from research.select import Selector
+    experiment, key = _experiment(tmp_path, statuses=("ok", "ok", "build_error", "ok", "ok", "ok"))
+    ledger, client = _client(tmp_path, AutoSDK(), "c")
+    judge = Judge(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
+    selector = Selector(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
+    score.score_experiment(str(experiment), SELECT_SETTINGS, judge=judge, selector=selector, log=lambda *a: None,
+                           first=3, last=2)
+    absolute = [json.loads(l) for l in open(experiment / "judgements" / "absolute.jsonl")]
+    assert {row["run_dir"].split("/")[-1]: row["roles"] for row in absolute} == {
+        "it1": ["first_ok"], "it2": ["it2"], "it3": ["it3"], "it5": ["it5"], "it6": ["last", "selected"]}
+
+
+def test_first_and_last_runs_that_overlap_are_judged_once():
+    from harness.loop import Iteration
+    from research import score
+    history = [Iteration(index, "run{}".format(index), {"status": "ok"}) for index in range(1, 11)]
+    chosen = score.to_judge(history, history[4], first=12, last=5)
+    assert sorted(item.index for item in chosen.values()) == list(range(1, 11)), "ten runs, each once"
+    assert len(chosen) == 10
+
+
 def test_selector_never_reads_judgements_and_judge_never_reads_selections(tmp_path, monkeypatch):
     import builtins
     from research import score
