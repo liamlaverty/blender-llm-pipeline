@@ -189,8 +189,9 @@ class VisionModel:
         self.image_scale = model.get("image_scale", 1.0)
         self.prompt_version = (settings.get("prompts") or {}).get(role, "v1")
         provider = settings.get("provider") or {}
-        # Claude's structured output guarantees the JSON; a local server may not support it.
-        self.structured = model.get("structured", "base_url" not in provider)
+        # Claude's structured output guarantees the JSON; a local server may not support it, and the
+        # claude-code transport (research.claude_code) doesn't pass it through yet.
+        self.structured = model.get("structured", "base_url" not in provider and "transport" not in provider)
         if self.model not in settings["prices"]:
             raise ValueError("prices has no entry for {!r}".format(self.model))
         self.client = client or ModelClient(ledger, experiment_dir, settings["prices"], provider=provider or None)

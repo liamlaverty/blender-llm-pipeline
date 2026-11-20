@@ -1,0 +1,43 @@
+{
+  "id": "claude-sonnet-smoke-3it",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "scotcity_04_high_victorian_briefs_baronial_police_station"
+  ],
+  "brief_dir": "research/briefs/small-town-combined-briefs",
+  "iterations": 3,
+  "budget_usd": 10,
+  "provider": {
+    "transport": "claude-code",
+    "timeout_s": 1800
+  },
+  "max_tokens": 24000,
+  "concurrency": 1,
+  "models": {
+    "rewriter": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "max_tokens": 10000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v3-agent",
+    "critic": "v2"
+  },
+  "prices": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}

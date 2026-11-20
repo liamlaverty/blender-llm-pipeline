@@ -120,6 +120,9 @@ def default_sdk(provider=None):
     import anthropic  # only live calls need the SDK
 
     provider = provider or {}
+    if provider.get("transport") == "claude-code":
+        from research.claude_code import ClaudeCodeSDK  # sandboxed `claude -p`: no SDK needed
+        return ClaudeCodeSDK(provider)
     options = {"max_retries": 0}
     if "timeout_s" in provider:
         # The SDK gives up on a request after 10 minutes; a local model can take longer than that.
@@ -160,6 +163,11 @@ class ModelClient:
         started = self.clock()
         retries = 0
         while True:
+            # A transport that needs to know the call (research.claude_code) gets told first; the
+            # Anthropic SDK has no ``bind`` and is untouched.
+            bind = getattr(self.sdk, "bind", None) if hasattr(type(self.sdk), "bind") else None
+            if bind is not None:
+                bind(role, loop, iteration, self.experiment_dir)
             try:
                 with self.sdk.beta.messages.stream(**request) as stream:
                     message = stream.get_final_message()
