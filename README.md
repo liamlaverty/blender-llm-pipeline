@@ -113,6 +113,10 @@ I've so far done batches of 20-30 assets, so there's a bunch of stuff to look th
 
 Having the models produce python code, and then executing it in blender is a bit risky, so the repository also contains a `scripts/harness/contract.py`, which attempts to block code that looks like it's trying to escape Blender (like filesystem walks). That code isn't perfect, it's just there to be a low-cost defense against a model anihalating the host by accident. I'm pretty sure something like Mythos/Astra would be able to craft an exploit for this harness if it were asked to. I also run this app in a container, and ideally will move it into `openshell` if I do any further research here.
 
+**Running with Claude instead**
+
+An experiment can send its model calls to Claude Sonnet instead of LM Studio. Each call runs as a `claude -p` agent in its own locked-down Docker container, which can reach only Anthropic's API and write only its own output folder. [SANDBOX.md](SANDBOX.md) explains how it works, what it protects against, and how to run it.
+
 
 
 ## Results
@@ -437,6 +441,7 @@ scripts/
     render.py         configure_render, enable_outlines, render_cardinal_views, save_blend
     scene.py          clear_scene, add_lights, set_ambient
   blender-docker      runs Blender in the pinned container (see Running in Docker)
+  claude-sandbox/     runs model calls as sandboxed `claude -p` agents (see SANDBOX.md)
 docker/blender/       Dockerfile for that container
 tools/
   gen_asset_rules.py  writes the assetkit reference in docs/asset-rules.md from the docstrings (--check)
