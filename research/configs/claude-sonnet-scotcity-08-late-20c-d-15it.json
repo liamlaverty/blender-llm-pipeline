@@ -1,0 +1,73 @@
+{
+  "id": "claude-sonnet-scotcity-08-late-20c-d-15it",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "scotcity_08_late_20c_briefs_atrium_office",
+    "scotcity_08_late_20c_briefs_brewery_fermenting_tanks",
+    "scotcity_08_late_20c_briefs_bus_station_canopy",
+    "scotcity_08_late_20c_briefs_business_park_unit",
+    "scotcity_08_late_20c_briefs_call_centre",
+    "scotcity_08_late_20c_briefs_community_arts_centre",
+    "scotcity_08_late_20c_briefs_container_depot",
+    "scotcity_08_late_20c_briefs_district_general_hospital",
+    "scotcity_08_late_20c_briefs_drive_through_restaurant",
+    "scotcity_08_late_20c_briefs_eighties_fire_station",
+    "scotcity_08_late_20c_briefs_high_tech_masted_shed",
+    "scotcity_08_late_20c_briefs_housing_association_terrace",
+    "scotcity_08_late_20c_briefs_leisure_centre_flume",
+    "scotcity_08_late_20c_briefs_merchant_city_infill_flats",
+    "scotcity_08_late_20c_briefs_multiplex_cinema",
+    "scotcity_08_late_20c_briefs_neighbourhood_library",
+    "scotcity_08_late_20c_briefs_nineties_police_station",
+    "scotcity_08_late_20c_briefs_nineties_primary_school",
+    "scotcity_08_late_20c_briefs_octagonal_brick_church",
+    "scotcity_08_late_20c_briefs_postmodern_bar",
+    "scotcity_08_late_20c_briefs_postmodern_council_hq",
+    "scotcity_08_late_20c_briefs_postmodern_office_block",
+    "scotcity_08_late_20c_briefs_reclad_flats_pitched_roof",
+    "scotcity_08_late_20c_briefs_refurbished_tenement",
+    "scotcity_08_late_20c_briefs_retail_warehouse",
+    "scotcity_08_late_20c_briefs_shopping_mall_entrance",
+    "scotcity_08_late_20c_briefs_speculative_detached_house",
+    "scotcity_08_late_20c_briefs_starter_home_pair",
+    "scotcity_08_late_20c_briefs_warehouse_loft_conversion"
+  ],
+  "brief_dir": "research/briefs/small-town-combined-briefs",
+  "iterations": 15,
+  "budget_usd": 150,
+  "provider": {
+    "transport": "claude-code",
+    "timeout_s": 1800,
+    "usage_limit_wait_s": 604800,
+    "usage_ceiling": 0.9
+  },
+  "max_tokens": 24000,
+  "concurrency": 2,
+  "models": {
+    "rewriter": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "max_tokens": 10000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v4-agent",
+    "critic": "v2"
+  },
+  "prices": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}

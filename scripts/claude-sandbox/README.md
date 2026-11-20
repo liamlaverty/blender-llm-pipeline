@@ -19,6 +19,9 @@ what's here, is `_notes/tasks/autoresearch.docker-infra.impl-plan.md`.
 | `profiles.env` | `builder` (Read/Glob/Grep on `/in`, Write/Edit in `/out`, 50 turns, $5) and `critic` (no tools, 1 turn, $1) |
 | `check.sh` | The 13 sandbox checks, through `run-call.sh --check`, then the proxy log |
 | `down.sh` | Lists what's left and removes it only after a typed `yes` |
+| `run-sequence.sh` | Runs several experiment configs one after another, retrying any that exit unfinished, and merges each one's wishlists |
+| `run-queue.sh` | `run-queue.sh 2 <config>…` runs each config as its own sequence, two at a time, starting the next when one finishes |
+| `run-scotcity.sh` | `run-scotcity.sh 03` starts one scotcity sub-genre as its own detached sequence, with its own log in `experiments/<id>/` |
 
 ## Set-up, once
 
@@ -43,6 +46,18 @@ BLLM_PYTHON=<conda env python> bash scripts/claude-sandbox/check.sh runs/<experi
 caffeinate -i python -m research.experiment run research/configs/claude-sonnet-<…>.json --rewriter research.rewriter:make
 bash scripts/claude-sandbox/down.sh       # lists, then asks
 ```
+
+## Plan usage
+
+Every call is billed to the plan the token belongs to, the same plan its owner uses day to day.
+Two provider keys keep a long run from using all of it:
+
+- `usage_ceiling` (0–1): before each call, if the last call reported either plan window (five-hour
+  or seven-day) at or above this share, the call waits for that window to reset. The configs use
+  0.9, which leaves a tenth of each window for the owner. `BLLM_USAGE_CEILING=0.8` in the
+  environment overrides it for calls still to come; it's read before each call.
+- `usage_limit_wait_s`: the longest a call waits, for the ceiling or for a hard limit, before it
+  fails. The configs use 604800 (7 days), so a run waits out the weekly window instead of failing.
 
 ## Where things go
 

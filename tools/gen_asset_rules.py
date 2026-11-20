@@ -27,9 +27,13 @@ END = "<!-- assetkit-reference:end -->"
 
 GROUPS = [
     ("Shapes", ["add_box", "add_beam", "add_cylinder", "add_cone", "add_frustum", "add_sphere", "add_ring",
-                "add_gable_roof", "add_arch", "extrude_outline", "revolve", "add_rock", "mesh_from_polygons"]),
+                "add_gable_roof", "add_hip_roof", "add_cross_gable_roof", "add_arch", "add_arched_panel",
+                "add_gable_end", "add_crow_gable", "add_curved_panel", "extrude_outline", "revolve", "add_rock",
+                "mesh_from_polygons"]),
+    ("Building parts", ["add_window", "add_window_grid", "add_canted_bay", "add_corbelled_turret"]),
     ("Copies and layout", ["duplicate", "array", "radial_array", "mirror", "group", "transform", "copy_parts",
-                           "bounds", "place_on", "Bounds"]),
+                           "bounds", "place_on", "surface_height", "point_on_circle", "clamp_to_plot",
+                           "set_outline", "Bounds"]),
 ]
 
 

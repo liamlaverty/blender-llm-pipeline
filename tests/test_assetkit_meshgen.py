@@ -70,6 +70,23 @@ SHAPES = {
     "rock_0": lambda: mg.rock((1, 1, 1), seed=1, detail=0),
     "rock_1": lambda: mg.rock((1.2, 1, 0.8), seed=3, detail=1),
     "rock_2": lambda: mg.rock((1, 1, 1), seed=7, roughness=0.6, detail=2),
+    "extrude_taper_z": lambda: mg.extrude([(-1, -1), (1, -1), (0.6, 0.1), (-0.6, 0.1)], 0.6, "Z", taper=0.5),
+    "extrude_taper_y": lambda: mg.extrude([(0, 0), (1, 0), (1, 1), (0, 1)], 0.3, "Y", taper=0.4),
+    "extrude_point_z": lambda: mg.extrude([(-1, -1), (1, -1), (1, 0), (-1, 0)], 0.6, "Z", taper=0),
+    "extrude_point_y": lambda: mg.extrude([(-1, 0), (1, 0), (0, 1)], 0.5, "Y", taper=0),
+    "extrude_point_x": lambda: mg.extrude([(-1, 0), (1, 0), (0, 1)], 0.5, "X", taper=0),
+    "gable_end": lambda: mg.extrude(mg.gable_end_outline(4, 1.6), 0.3, "X"),
+    "gable_end_wall": lambda: mg.extrude(mg.gable_end_outline(4, 1.6, 3), 0.3, "X"),
+    "crow_gable": lambda: mg.extrude(mg.crow_gable_outline(8, 4, 5), 0.5, "X"),
+    "crow_gable_default": lambda: mg.extrude(mg.crow_gable_outline(6, 3, wall_height=2), 0.5, "Y"),
+    "crow_gable_one_step": lambda: mg.extrude(mg.crow_gable_outline(3, 2, 1, rise=0), 0.4, "Y"),
+    "arched_panel": lambda: mg.extrude(mg.arched_panel_outline(1.2, 2.4), 0.1, "Y"),
+    "arched_panel_semicircle": lambda: mg.extrude(mg.arched_panel_outline(2, 1, 6), 0.1, "X"),
+    "hip_roof": lambda: mg.hip_roof(6, 4, 1.5),
+    "hip_roof_pyramid": lambda: mg.hip_roof(3, 3, 1.2, 0),
+    "hip_roof_narrow_long": lambda: mg.hip_roof(2, 3, 1.0),
+    "arc_panel": lambda: mg.arc_panel(1.5, 1.6, -0.3, 0.3, 1.0, 3),
+    "arc_panel_one": lambda: mg.arc_panel(1.0, 1.2, 2.0, 2.5, 0.5, 1),
 }
 
 
@@ -111,6 +128,39 @@ def test_extrude_front_view_maps_v_to_z():
     assert lo[2] == 0
 
 
+def test_crow_gable_steps_clear_the_roof_line():
+    W, H, rise = 8.0, 4.0, 0.3
+    pts = mg.crow_gable_outline(W, H, 5, rise)
+    assert max(v for _u, v in pts) == pytest.approx(H + rise)
+    assert min(u for u, _v in pts) == pytest.approx(-W / 2) and max(u for u, _v in pts) == pytest.approx(W / 2)
+    for u, v in pts:
+        if v > 0:
+            roof = H * (1 - abs(u) / (W / 2))
+            assert v >= roof + rise - 1e-9 or abs(u) == pytest.approx(W / 2)
+    assert mg.crow_steps_for(8.0) == 6 and mg.crow_steps_for(2.0) == 2
+
+
+def test_taper_to_a_point_puts_the_apex_at_the_plus_axis_end():
+    for axis, index, sign in (("Z", 2, 1), ("Y", 1, 1), ("X", 0, 1)):
+        verts, _ = mg.extrude([(-1, 0.2), (1, 0.2), (0, 1)], 0.6, axis, taper=0)
+        apex = verts[-1]
+        assert apex[index] == pytest.approx(sign * 0.3), axis
+
+
+def test_hip_roof_ridge_and_pitch():
+    verts, _ = mg.hip_roof(6, 4, 1.5, 0)
+    ridge = sorted(v for v in verts if v[2] == 1.5)
+    assert ridge == [(-1.0, 0.0, 1.5), (1.0, 0.0, 1.5)]
+
+
+def test_surface_z_reads_a_roof_slope():
+    verts, faces = mg.gable_roof(4, 4, 2, 0)
+    tris = [(verts[f[0]], verts[f[k]], verts[f[k + 1]]) for f in faces for k in range(1, len(f) - 1)]
+    assert mg.surface_z(tris, 0, 0) == pytest.approx(2)
+    assert mg.surface_z(tris, 0, 1) == pytest.approx(1)
+    assert mg.surface_z(tris, 0, 5) is None
+
+
 def test_arch_has_an_opening():
     pts = mg.arch_outline(2.4, 3, 0.5, 8)
     assert min(v for _, v in pts) == 0 and max(v for _, v in pts) == pytest.approx(3)
@@ -146,6 +196,10 @@ def test_rock_is_deterministic():
     (lambda: mg.revolve([(0, 0), (0, 1)]), "both have radius 0"),
     (lambda: mg.beam((1, 1, 1), (1, 1, 1), 0.1, 0.1), "same point"),
     (lambda: mg.rock((1, 1, 1), roughness=0.9), "roughness must be between"),
+    (lambda: mg.extrude([(0, 0), (1, 0), (0, 1)], 0.1, taper=1.5), "taper must be between"),
+    (lambda: mg.crow_gable_outline(4, 2, 0), "steps must be between"),
+    (lambda: mg.arched_panel_outline(2, 0.5), "at least half the width"),
+    (lambda: mg.arc_panel(1.2, 1.0, 0, 1, 1), "must be smaller than the outer radius"),
 ])
 def test_errors_tell_the_model_what_to_change(call, words):
     with pytest.raises(ValueError, match=words):

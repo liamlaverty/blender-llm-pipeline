@@ -1,0 +1,73 @@
+{
+  "id": "claude-sonnet-scotcity-05-edwardian-d-15it",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "scotcity_05_edwardian_briefs_art_nouveau_tenement",
+    "scotcity_05_edwardian_briefs_arts_crafts_church",
+    "scotcity_05_edwardian_briefs_baroque_corner_tenement",
+    "scotcity_05_edwardian_briefs_catslide_cottage",
+    "scotcity_05_edwardian_briefs_domed_public_library",
+    "scotcity_05_edwardian_briefs_early_motor_garage",
+    "scotcity_05_edwardian_briefs_edwardian_fire_station",
+    "scotcity_05_edwardian_briefs_edwardian_municipal_buildings",
+    "scotcity_05_edwardian_briefs_edwardian_picture_house",
+    "scotcity_05_edwardian_briefs_edwardian_police_station",
+    "scotcity_05_edwardian_briefs_edwardian_post_office",
+    "scotcity_05_edwardian_briefs_edwardian_railway_hotel",
+    "scotcity_05_edwardian_briefs_edwardian_secondary_school",
+    "scotcity_05_edwardian_briefs_garden_suburb_semi",
+    "scotcity_05_edwardian_briefs_giant_order_office",
+    "scotcity_05_edwardian_briefs_glasgow_style_offices",
+    "scotcity_05_edwardian_briefs_glasgow_style_tearoom",
+    "scotcity_05_edwardian_briefs_mansion_flats",
+    "scotcity_05_edwardian_briefs_park_bandstand",
+    "scotcity_05_edwardian_briefs_printing_works",
+    "scotcity_05_edwardian_briefs_public_swimming_baths",
+    "scotcity_05_edwardian_briefs_red_brick_terrace",
+    "scotcity_05_edwardian_briefs_roughcast_arts_villa",
+    "scotcity_05_edwardian_briefs_shipping_line_offices",
+    "scotcity_05_edwardian_briefs_steel_frame_department_store",
+    "scotcity_05_edwardian_briefs_tb_sanatorium",
+    "scotcity_05_edwardian_briefs_tram_depot",
+    "scotcity_05_edwardian_briefs_tramway_power_station",
+    "scotcity_05_edwardian_briefs_whisky_bond_red_brick"
+  ],
+  "brief_dir": "research/briefs/small-town-combined-briefs",
+  "iterations": 15,
+  "budget_usd": 150,
+  "provider": {
+    "transport": "claude-code",
+    "timeout_s": 1800,
+    "usage_limit_wait_s": 604800,
+    "usage_ceiling": 0.9
+  },
+  "max_tokens": 24000,
+  "concurrency": 2,
+  "models": {
+    "rewriter": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "max_tokens": 10000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v4-agent",
+    "critic": "v2"
+  },
+  "prices": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}

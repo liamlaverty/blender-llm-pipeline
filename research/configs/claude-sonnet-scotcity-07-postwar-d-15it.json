@@ -1,0 +1,73 @@
+{
+  "id": "claude-sonnet-scotcity-07-postwar-d-15it",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "scotcity_07_postwar_briefs_advance_factory",
+    "scotcity_07_postwar_briefs_brutalist_council_offices",
+    "scotcity_07_postwar_briefs_civic_centre",
+    "scotcity_07_postwar_briefs_community_centre",
+    "scotcity_07_postwar_briefs_comprehensive_school",
+    "scotcity_07_postwar_briefs_concrete_water_tower",
+    "scotcity_07_postwar_briefs_courtyard_housing_brutalist",
+    "scotcity_07_postwar_briefs_curtain_wall_office",
+    "scotcity_07_postwar_briefs_deck_access_maisonettes",
+    "scotcity_07_postwar_briefs_distribution_warehouse",
+    "scotcity_07_postwar_briefs_electronics_factory",
+    "scotcity_07_postwar_briefs_five_storey_slab",
+    "scotcity_07_postwar_briefs_health_centre_seventies",
+    "scotcity_07_postwar_briefs_lecture_theatre",
+    "scotcity_07_postwar_briefs_modernist_hotel",
+    "scotcity_07_postwar_briefs_modernist_library",
+    "scotcity_07_postwar_briefs_multi_storey_car_park",
+    "scotcity_07_postwar_briefs_new_town_terrace",
+    "scotcity_07_postwar_briefs_no_fines_semi",
+    "scotcity_07_postwar_briefs_pavilion_bank",
+    "scotcity_07_postwar_briefs_prefab_bungalow",
+    "scotcity_07_postwar_briefs_seventies_swimming_pool",
+    "scotcity_07_postwar_briefs_sheltered_housing",
+    "scotcity_07_postwar_briefs_shopping_precinct",
+    "scotcity_07_postwar_briefs_sixties_fire_station",
+    "scotcity_07_postwar_briefs_sixties_lounge_bar",
+    "scotcity_07_postwar_briefs_sixties_police_station",
+    "scotcity_07_postwar_briefs_sixties_supermarket",
+    "scotcity_07_postwar_briefs_tent_roof_church"
+  ],
+  "brief_dir": "research/briefs/small-town-combined-briefs",
+  "iterations": 15,
+  "budget_usd": 150,
+  "provider": {
+    "transport": "claude-code",
+    "timeout_s": 1800,
+    "usage_limit_wait_s": 604800,
+    "usage_ceiling": 0.9
+  },
+  "max_tokens": 24000,
+  "concurrency": 2,
+  "models": {
+    "rewriter": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "max_tokens": 10000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v4-agent",
+    "critic": "v2"
+  },
+  "prices": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}

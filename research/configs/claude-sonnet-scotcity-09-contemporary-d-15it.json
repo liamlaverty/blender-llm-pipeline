@@ -1,0 +1,73 @@
+{
+  "id": "claude-sonnet-scotcity-09-contemporary-d-15it",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "scotcity_09_contemporary_briefs_battery_storage_site",
+    "scotcity_09_contemporary_briefs_biomass_energy_centre",
+    "scotcity_09_contemporary_briefs_boutique_hotel_extension",
+    "scotcity_09_contemporary_briefs_cancer_care_centre",
+    "scotcity_09_contemporary_briefs_civic_hub",
+    "scotcity_09_contemporary_briefs_community_fire_station",
+    "scotcity_09_contemporary_briefs_community_sports_hub",
+    "scotcity_09_contemporary_briefs_contemporary_distillery",
+    "scotcity_09_contemporary_briefs_corten_mews_infill",
+    "scotcity_09_contemporary_briefs_craft_brewery_taproom",
+    "scotcity_09_contemporary_briefs_data_centre",
+    "scotcity_09_contemporary_briefs_faith_centre",
+    "scotcity_09_contemporary_briefs_food_hall_market",
+    "scotcity_09_contemporary_briefs_green_roof_eco_terrace",
+    "scotcity_09_contemporary_briefs_green_roof_office",
+    "scotcity_09_contemporary_briefs_library_cultural_hub",
+    "scotcity_09_contemporary_briefs_mass_timber_office",
+    "scotcity_09_contemporary_briefs_park_cafe_pavilion",
+    "scotcity_09_contemporary_briefs_passivhaus_home",
+    "scotcity_09_contemporary_briefs_police_scotland_station",
+    "scotcity_09_contemporary_briefs_retrofitted_tenement",
+    "scotcity_09_contemporary_briefs_secondary_school_campus",
+    "scotcity_09_contemporary_briefs_solar_retail_unit",
+    "scotcity_09_contemporary_briefs_student_residence",
+    "scotcity_09_contemporary_briefs_tech_incubator",
+    "scotcity_09_contemporary_briefs_timber_clad_townhouses",
+    "scotcity_09_contemporary_briefs_tram_stop",
+    "scotcity_09_contemporary_briefs_turf_roof_visitor_centre",
+    "scotcity_09_contemporary_briefs_waterfront_flats"
+  ],
+  "brief_dir": "research/briefs/small-town-combined-briefs",
+  "iterations": 15,
+  "budget_usd": 150,
+  "provider": {
+    "transport": "claude-code",
+    "timeout_s": 1800,
+    "usage_limit_wait_s": 604800,
+    "usage_ceiling": 0.9
+  },
+  "max_tokens": 24000,
+  "concurrency": 2,
+  "models": {
+    "rewriter": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "max_tokens": 10000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v4-agent",
+    "critic": "v2"
+  },
+  "prices": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "id": "claude-sonnet-scotcity-01-old-town-d-15it",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "scotcity_01_old_town_briefs_almshouse_hospital",
+    "scotcity_01_old_town_briefs_arcaded_shophouse",
+    "scotcity_01_old_town_briefs_brewhouse_malt_kiln",
+    "scotcity_01_old_town_briefs_close_head_pair",
+    "scotcity_01_old_town_briefs_coaching_inn",
+    "scotcity_01_old_town_briefs_counting_house",
+    "scotcity_01_old_town_briefs_crowstep_townhouse",
+    "scotcity_01_old_town_briefs_fire_engine_house",
+    "scotcity_01_old_town_briefs_flesh_market",
+    "scotcity_01_old_town_briefs_forestair_house",
+    "scotcity_01_old_town_briefs_grammar_school",
+    "scotcity_01_old_town_briefs_guild_chapel",
+    "scotcity_01_old_town_briefs_laird_tower_house",
+    "scotcity_01_old_town_briefs_luckenbooths",
+    "scotcity_01_old_town_briefs_mercat_cross",
+    "scotcity_01_old_town_briefs_merchants_exchange",
+    "scotcity_01_old_town_briefs_merchants_land",
+    "scotcity_01_old_town_briefs_noble_courtyard_mansion",
+    "scotcity_01_old_town_briefs_parish_kirk",
+    "scotcity_01_old_town_briefs_smithy",
+    "scotcity_01_old_town_briefs_tannery",
+    "scotcity_01_old_town_briefs_tavern",
+    "scotcity_01_old_town_briefs_tolbooth",
+    "scotcity_01_old_town_briefs_town_guard_house",
+    "scotcity_01_old_town_briefs_trades_hall",
+    "scotcity_01_old_town_briefs_tron_weigh_house",
+    "scotcity_01_old_town_briefs_water_mill",
+    "scotcity_01_old_town_briefs_weavers_cottage",
+    "scotcity_01_old_town_briefs_writers_chambers"
+  ],
+  "brief_dir": "research/briefs/small-town-combined-briefs",
+  "iterations": 15,
+  "budget_usd": 150,
+  "provider": {
+    "transport": "claude-code",
+    "timeout_s": 1800,
+    "usage_limit_wait_s": 604800,
+    "usage_ceiling": 0.9
+  },
+  "max_tokens": 24000,
+  "concurrency": 2,
+  "models": {
+    "rewriter": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "max_tokens": 10000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v4-agent",
+    "critic": "v2"
+  },
+  "prices": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}

@@ -216,6 +216,9 @@ def test_gemma_frozen_config_resumes_unchanged():
     ({"transport": "claude-code", "base_url": "http://x"}, False),
     ({"transport": "other"}, False),
     ({"base_url": "http://x", "usage_limit_wait_s": 10}, False),
+    ({"transport": "claude-code", "usage_ceiling": 0.9}, True),
+    ({"transport": "claude-code", "usage_ceiling": 1.5}, False),
+    ({"base_url": "http://x", "usage_ceiling": 0.9}, False),
 ])
 def test_provider_validation(provider, ok):
     raw = {"id": "t", "variants": ["D"], "repetitions": 1, "briefs": "all", "iterations": 1, "budget_usd": 1,
@@ -266,3 +269,63 @@ def test_wishlist_merge(tmp_path):
         (directory / "{:02d}-rewriter.md".format(n)).write_text(text)
     merged = open(assetkit_wishlist.merge(str(tmp_path))).read()
     assert "| `add_turret` | 2 |" in merged and "## D/rep-1/library" in merged and "Nothing new" in merged
+
+
+def test_prompts_from_before_the_assetkit_additions_keep_their_rules():
+    """A paused experiment resumes with the prompt it started with (assetkit additions, 20 Nov 2026)."""
+    from research import rewriter
+    old = rewriter.system_prompt("local-v3")
+    assert "add_crow_gable" not in old and "add_gable_roof" in old
+    assert old == rewriter.system_prompt("local-v3")
+    new = rewriter.system_prompt("local-v4-agent")
+    assert "add_crow_gable" in new and "surface_height" in new
+
+
+def _windows(utilization, resets_in):
+    return {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "unifiedWindows": {
+        "five_hour": {"utilization": 0.1, "resetsAt": time.time() + 3600, "status": "allowed"},
+        "seven_day": {"utilization": utilization, "resetsAt": time.time() + resets_in, "status": "allowed"}}}}
+
+
+def test_usage_ceiling_pauses_before_the_next_call_until_the_window_resets(sandbox, monkeypatch):
+    monkeypatch.delenv("BLLM_USAGE_CEILING", raising=False)
+    ClaudeCodeSDK._windows.clear()
+    sleeps = []
+    runner = FakeRunner({"events": _events() + [_windows(0.93, 900)], "files": {"asset.py": ASSET}},
+                        {"files": {"asset.py": ASSET}})
+    sdk = ClaudeCodeSDK({"transport": "claude-code", "usage_ceiling": 0.9}, runner=runner, env_path=sandbox["env"],
+                        reports_dir=sandbox["reports"],
+                        sleep=lambda s: (sleeps.append(s), ClaudeCodeSDK._windows.clear()))
+    client = _client(sandbox, sdk)
+    client.call(_request(), role="rewriter", loop="D/rep-1/v", iteration=1)
+    assert sleeps == [] and ClaudeCodeSDK._windows["seven_day"]["utilization"] == 0.93
+    client.call(_request(), role="rewriter", loop="D/rep-1/v", iteration=2)
+    assert len(sleeps) == 1 and 900 <= sleeps[0] <= 1000 and len(runner.calls) == 2
+
+
+def test_usage_ceiling_off_and_environment_override(sandbox, monkeypatch):
+    ClaudeCodeSDK._windows.clear()
+    ClaudeCodeSDK._note_windows([_windows(0.95, 600)])
+    sdk = _sdk(sandbox, FakeRunner({}))
+    monkeypatch.delenv("BLLM_USAGE_CEILING", raising=False)
+    assert sdk._ceiling_reset() is None                    # no ceiling configured
+    monkeypatch.setenv("BLLM_USAGE_CEILING", "0.97")
+    assert sdk._ceiling_reset() is None
+    monkeypatch.setenv("BLLM_USAGE_CEILING", "0.9")
+    assert sdk._ceiling_reset() == pytest.approx(time.time() + 600, abs=5)
+    ClaudeCodeSDK._windows.clear()
+
+
+def test_network_leases_are_exclusive_across_processes(tmp_path):
+    """Two experiments run side by side: an index another process holds is skipped."""
+    import fcntl
+    from research.claude_code import _IndexPool
+    held = open(tmp_path / "net-4.lock", "a")
+    fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)      # as if another process were using net 4
+    pool = _IndexPool(range(4, 7), lock_dir=str(tmp_path))
+    with pool.lease() as first, pool.lease() as second:
+        assert {first, second} == {5, 6}
+    fcntl.flock(held, fcntl.LOCK_UN)
+    held.close()
+    with pool.lease() as again:
+        assert again in (4, 5, 6)

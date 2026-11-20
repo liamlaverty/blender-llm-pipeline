@@ -1,0 +1,73 @@
+{
+  "id": "claude-sonnet-scotcity-03-early-victorian-d-15it",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "scotcity_03_early_victorian_briefs_bonded_warehouse_victorian",
+    "scotcity_03_early_victorian_briefs_burgh_police_station",
+    "scotcity_03_early_victorian_briefs_cast_iron_warehouse_shop",
+    "scotcity_03_early_victorian_briefs_classical_tenement",
+    "scotcity_03_early_victorian_briefs_colony_flats_row",
+    "scotcity_03_early_victorian_briefs_commercial_chambers",
+    "scotcity_03_early_victorian_briefs_corner_public_house",
+    "scotcity_03_early_victorian_briefs_double_villa",
+    "scotcity_03_early_victorian_briefs_drapery_emporium",
+    "scotcity_03_early_victorian_briefs_engine_works",
+    "scotcity_03_early_victorian_briefs_fever_hospital",
+    "scotcity_03_early_victorian_briefs_free_church",
+    "scotcity_03_early_victorian_briefs_gasworks_gasholder",
+    "scotcity_03_early_victorian_briefs_gothic_gate_lodge",
+    "scotcity_03_early_victorian_briefs_greek_style_church",
+    "scotcity_03_early_victorian_briefs_greek_thomson_terrace",
+    "scotcity_03_early_victorian_briefs_hose_tower_fire_station",
+    "scotcity_03_early_victorian_briefs_iron_foundry",
+    "scotcity_03_early_victorian_briefs_italianate_bank",
+    "scotcity_03_early_victorian_briefs_italianate_burgh_halls",
+    "scotcity_03_early_victorian_briefs_italianate_villa",
+    "scotcity_03_early_victorian_briefs_mechanics_institute",
+    "scotcity_03_early_victorian_briefs_model_dwellings",
+    "scotcity_03_early_victorian_briefs_parish_school_victorian",
+    "scotcity_03_early_victorian_briefs_poorhouse",
+    "scotcity_03_early_victorian_briefs_public_washhouse",
+    "scotcity_03_early_victorian_briefs_railway_company_offices",
+    "scotcity_03_early_victorian_briefs_suburban_railway_station",
+    "scotcity_03_early_victorian_briefs_temperance_hotel"
+  ],
+  "brief_dir": "research/briefs/small-town-combined-briefs",
+  "iterations": 15,
+  "budget_usd": 150,
+  "provider": {
+    "transport": "claude-code",
+    "timeout_s": 1800,
+    "usage_limit_wait_s": 604800,
+    "usage_ceiling": 0.9
+  },
+  "max_tokens": 24000,
+  "concurrency": 2,
+  "models": {
+    "rewriter": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "max_tokens": 10000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v4-agent",
+    "critic": "v2"
+  },
+  "prices": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}

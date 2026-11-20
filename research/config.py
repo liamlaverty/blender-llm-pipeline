@@ -34,13 +34,14 @@ SCHEMA = {
     "prompts": (False, {}),            # role -> prompt version, e.g. "v1"
     "prices": (False, {}),             # model -> dollars per million tokens, keyed as PRICE_KEYS
     "provider": (False, {}),           # {"base_url", "api_key", "timeout_s"} for a local server, or
-                                       # {"transport": "claude-code", "timeout_s", "usage_limit_wait_s"}
+                                       # {"transport": "claude-code", "timeout_s", "usage_limit_wait_s",
+                                       #  "usage_ceiling"}
     "max_tokens": (False, None),       # None: the rewriter's default (64k); local models need less
     "samples": (False, None),          # None: the harness's fast preset
     "timeout": (False, None),          # None: the harness's iteration timeout
     "concurrency": (False, 1),         # loops run at once (research.experiment); speed only, never frozen
 }
-PROVIDER_KEYS = {"base_url", "api_key", "timeout_s", "transport", "usage_limit_wait_s"}
+PROVIDER_KEYS = {"base_url", "api_key", "timeout_s", "transport", "usage_limit_wait_s", "usage_ceiling"}
 TRANSPORTS = ("claude-code",)          # research.claude_code: sandboxed `claude -p`
 # Keys that may change when an experiment resumes: they affect cost limits or speed, not results.
 UNFROZEN = ("budget_usd", "concurrency")
@@ -133,8 +134,10 @@ def _check(config):
             fail("provider", "transport must be one of {}".format(", ".join(TRANSPORTS)))
         if {"base_url", "api_key"} & set(provider):
             fail("provider", "transport {!r} takes no base_url or api_key".format(provider["transport"]))
-    elif "usage_limit_wait_s" in provider:
-        fail("provider", "usage_limit_wait_s only applies with transport 'claude-code'")
+    elif {"usage_limit_wait_s", "usage_ceiling"} & set(provider):
+        fail("provider", "usage_limit_wait_s and usage_ceiling only apply with transport 'claude-code'")
+    if "usage_ceiling" in provider and not (_number(provider["usage_ceiling"]) and 0 < provider["usage_ceiling"] <= 1):
+        fail("provider", "usage_ceiling must be a fraction of the plan's usage window, above 0 and at most 1")
     if config["max_tokens"] is not None and not _positive_int(config["max_tokens"]):
         fail("max_tokens", "must be a positive integer or null")
     if config["samples"] is not None and not _positive_int(config["samples"]):

@@ -133,6 +133,69 @@ wb, mb = ak.bounds(wing), ak.bounds(m)
 check(close(mb.min[0], 1.0 - wb.max[0], 1e-4) and close(mb.max[0], 1.0 - wb.min[0], 1e-4), f"mirror position wrong: {wb} {mb}")
 check(solid_ok(m), "mirrored copy is inside out or uses a mirroring transform")
 
+# -- additions from the Sonnet wishlists (20 Nov 2026) ----------------------------------------
+base_x = 40
+main = ak.add_gable_roof("MainRoof", (base_x, 0, 6), (10, 8), 4, mat, overhang=0, ridge_axis="X")
+check(close(ak.surface_height(main, base_x, 0), 10.0, 1e-4), "surface_height at the ridge")
+check(close(ak.surface_height(main, base_x, 2), 8.0, 1e-4), "surface_height half way down the slope")
+check(ak.surface_height(main, base_x + 50, 0) is None, "surface_height off the roof should be None")
+
+gable = ak.add_crow_gable("CrowGable", (base_x - 5, 0, 6), 8, 4, mat, steps=5, axis="X")
+gb = ak.bounds(gable)
+check(close(gb.size[1], 8, 1e-4) and close(gb.top, 10.3, 1e-4) and close(gb.size[0], 0.5, 1e-4), f"crow gable bounds: {gb}")
+check(solid_ok(gable), "crow gable is not a clean solid")
+end = ak.add_gable_end("GableEnd", (base_x + 5, 0, 6), 8, 4, mat, axis="X", wall_height=6)
+check(close(ak.bounds(end).bottom, 0, 1e-4) and close(ak.bounds(end).top, 10, 1e-4), f"gable end bounds: {ak.bounds(end)}")
+
+wing = ak.add_cross_gable_roof("WingRoof", main, (base_x, -6, 6), (3, 4), 2.5, mat, overhang=0, ridge_axis="Y")
+wb = ak.bounds(wing)
+check(close(wb.min[1], -8, 1e-4), f"cross gable kept its outer end: {wb}")
+check(wb.max[1] > -1.6 and wb.max[1] < 0, f"cross gable should reach the main slope near y = -1.5: {wb}")
+
+hip = ak.add_hip_roof("Hip", (base_x, 20, 3), (6, 4), 1.5, mat, overhang=0)
+check(close(ak.bounds(hip).size, (6, 4, 1.5), 1e-4), f"hip roof bounds: {ak.bounds(hip)}")
+check(solid_ok(hip), "hip roof is not a clean solid")
+pyramid = ak.add_hip_roof("Pyramid", (base_x, 30, 3), (3, 3), 1.2, mat, ridge_axis="Y")
+check(len(pyramid.data.vertices) == 5, "a square hip roof should be a pyramid")
+
+door = ak.add_arched_panel("ArchedDoor", (base_x, -10, 0), 1.2, 2.4, 0.12, mat)
+db = ak.bounds(door)
+check(close(db.size, (1.2, 0.12, 2.4), 1e-3), f"arched panel bounds: {db}")
+
+drum_r = 1.5
+pane = ak.add_curved_panel("CurvedPane", (base_x, 40, 5), drum_r, 270, 0.8, 1.0, mat, thickness=0.1)
+pb = ak.bounds(pane)
+check(close(pb.min[1], 40 - drum_r - 0.1, 1e-4) and pb.max[1] < 40 - drum_r + 0.1 and close(pb.centre[0], base_x, 1e-4), f"curved panel on the south side: {pb}")
+check(solid_ok(pane), "curved panel is not a clean solid")
+px, py, pz = ak.point_on_circle((1, 2, 3), 2, 90)
+check(close((px, py, pz), (1, 4, 3), 1e-6), "point_on_circle 90 degrees is north")
+
+turret = ak.add_corbelled_turret("Turret", (base_x, 50, 6), 1.2, 3.5, mat, roof_material=mat)
+tb = ak.bounds(turret)
+check(len(turret) == 3 and close(tb.bottom, 6, 1e-4) and close(tb.top, 6 + 1.2 + 3.5 + 2.64, 1e-3), f"turret: {tb}")
+
+walls = ak.add_box("GridWall", (base_x, 60, 4), (10, 0.6, 8), mat)
+grid = ak.add_window_grid("Grid", walls, 2, 4, 0.8, 1.2, mat, frame_material=mat, z_range=(2, 8))
+check(len(grid) == 2 * 4 * 5, f"window grid part count: {len(grid)}")
+gridb = ak.bounds(grid)
+check(close(gridb.max[1], 60 - 0.3 + 0.02, 1e-4) and close(gridb.min[1], 60 - 0.3 - 0.12, 1e-4), f"window grid sits proud of the south face: {gridb}")
+check(close(gridb.min[0], base_x - 5 + 1.25 - 0.5, 1e-4), f"window grid columns spread across the face: {gridb}")
+east = ak.add_window("EastWin", (base_x + 5, 60, 4), 0.8, 1.2, mat, facing="+X")
+check(close(ak.bounds(east).min[0], base_x + 5 - 0.02, 1e-4) and close(ak.bounds(east).size[1], 0.8, 1e-4), f"east window: {ak.bounds(east)}")
+
+bay = ak.add_canted_bay("Bay", (base_x, 70, 0), 3.0, 1.0, 3.2, mat, glass_material=mat, roof_material=mat)
+bb = ak.bounds(bay)
+check(len(bay) == 5 and close(bb.min[1], 70 - 1.15, 1e-3) and close(bb.top, 3.8, 1e-3), f"canted bay: {bb}")
+check(all(solid_ok(p) for p in bay), "canted bay parts are not clean solids")
+bay_e = ak.add_canted_bay("BayEast", (base_x, 80, 0), 3.0, 1.0, 3.2, mat, roof_material=mat, facing="+X")
+check(close(ak.bounds(bay_e).max[0], base_x + 1.15, 1e-3), f"east-facing bay projects east: {ak.bounds(bay_e)}")
+
+spill = ak.group(ak.add_box("Spill", (11.5, 0, 0.5), (2, 2, 1), mat))
+ak.clamp_to_plot(spill, 24, 24)
+check(close(ak.bounds(spill).max[0], 12, 1e-4), "clamp_to_plot should pull the part back to x = 12")
+ak.set_outline(door, 0.5)
+check(door["outline_scale"] == 0.5, "set_outline should tag the part")
+
 # -- errors aimed at the model ----------------------------------------------------------------
 def raises(fn, exc, words):
     try:
@@ -149,6 +212,10 @@ raises(lambda: ak.add_box("Bad", (0, 0), (1, 1, 1), mat), ValueError, "three num
 raises(lambda: ak.duplicate([post, sail], (0, 0, 0)), ValueError, "copy_parts")
 raises(lambda: ak.add_arch("Bad", (0, 0, 0), 2, 3, 1, 0.3, mat, axis="Z"), ValueError, "stands upright")
 raises(lambda: ak.add_gable_roof("Bad", (0, 0, 2), (3, 2), 1, mat, ridge_axis="Z"), ValueError, "ridge_axis")
+raises(lambda: ak.clamp_to_plot(walls, 4, 4), ValueError, "make them")
+raises(lambda: ak.add_canted_bay("Bad", (0, 0, 0), 2, 1, 3, mat), ValueError, "front_width")
+raises(lambda: ak.add_window("Bad", (0, 0, 0), 1, 1, mat, facing="up"), ValueError, "facing must be")
+raises(lambda: ak.set_outline(door, 5), ValueError, "between 0 and 3")
 
 print(f"assetkit smoke test: {len(bpy.data.objects)} objects built, {len(FAILS)} failures, Blender {bpy.app.version_string}")
 sys.exit(1 if FAILS else 0)

@@ -1,0 +1,73 @@
+{
+  "id": "claude-sonnet-scotcity-02-georgian-d-15it",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "scotcity_02_georgian_briefs_artisans_cottage_row",
+    "scotcity_02_georgian_briefs_assembly_rooms",
+    "scotcity_02_georgian_briefs_bazaar_market",
+    "scotcity_02_georgian_briefs_bow_fronted_shop",
+    "scotcity_02_georgian_briefs_canal_warehouse",
+    "scotcity_02_georgian_briefs_castellated_gaol",
+    "scotcity_02_georgian_briefs_city_observatory",
+    "scotcity_02_georgian_briefs_cotton_mill",
+    "scotcity_02_georgian_briefs_crescent_segment",
+    "scotcity_02_georgian_briefs_custom_house",
+    "scotcity_02_georgian_briefs_fire_engine_station_georgian",
+    "scotcity_02_georgian_briefs_georgian_coaching_hotel",
+    "scotcity_02_georgian_briefs_georgian_coffee_house",
+    "scotcity_02_georgian_briefs_georgian_distillery",
+    "scotcity_02_georgian_briefs_georgian_mews_house",
+    "scotcity_02_georgian_briefs_georgian_parish_church",
+    "scotcity_02_georgian_briefs_georgian_terrace_row",
+    "scotcity_02_georgian_briefs_georgian_town_house",
+    "scotcity_02_georgian_briefs_georgian_townhouse",
+    "scotcity_02_georgian_briefs_glassworks_cone",
+    "scotcity_02_georgian_briefs_greek_revival_high_school",
+    "scotcity_02_georgian_briefs_insurance_office_georgian",
+    "scotcity_02_georgian_briefs_palace_front_terrace",
+    "scotcity_02_georgian_briefs_palladian_bank",
+    "scotcity_02_georgian_briefs_police_office_georgian",
+    "scotcity_02_georgian_briefs_regency_villa",
+    "scotcity_02_georgian_briefs_royal_infirmary_georgian",
+    "scotcity_02_georgian_briefs_shipping_agent_office",
+    "scotcity_02_georgian_briefs_subscription_library"
+  ],
+  "brief_dir": "research/briefs/small-town-combined-briefs",
+  "iterations": 15,
+  "budget_usd": 150,
+  "provider": {
+    "transport": "claude-code",
+    "timeout_s": 1800,
+    "usage_limit_wait_s": 604800,
+    "usage_ceiling": 0.9
+  },
+  "max_tokens": 24000,
+  "concurrency": 2,
+  "models": {
+    "rewriter": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "max_tokens": 10000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v4-agent",
+    "critic": "v2"
+  },
+  "prices": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}

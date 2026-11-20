@@ -39,9 +39,13 @@ __all__ = [
     # shapes
     "add_box", "add_beam", "add_cylinder", "add_cone", "add_frustum", "add_sphere", "add_ring",
     "add_gable_roof", "add_arch", "add_rock", "extrude_outline", "revolve", "mesh_from_polygons",
+    "add_hip_roof", "add_cross_gable_roof", "add_gable_end", "add_crow_gable", "add_arched_panel",
+    "add_curved_panel",
+    # building parts
+    "add_window", "add_window_grid", "add_canted_bay", "add_corbelled_turret",
     # copies and layout
     "duplicate", "array", "radial_array", "mirror", "copy_parts", "group", "transform",
-    "bounds", "place_on",
+    "bounds", "place_on", "surface_height", "point_on_circle", "clamp_to_plot", "set_outline",
     # helpers
     "Bounds",
 ]
@@ -130,6 +134,39 @@ def _linked_copy(obj):
     new = obj.copy()           # shares obj.data, so it is a linked duplicate
     _collection().objects.link(new)
     return new
+
+
+def _upright(axis: str) -> str:
+    a = str(axis).upper()
+    if a not in ("X", "Y"):
+        raise ValueError(f'this shape stands upright, so axis must be "X" or "Y", not {axis!r}')
+    return a
+
+
+def _world_triangles(objs) -> list:
+    """Every face of objs as world-space triangles (fans), for surface_height."""
+    tris = []
+    for obj in objs:
+        m = obj.matrix_basis
+        world = [tuple(m @ v.co) for v in obj.data.vertices]
+        for poly in obj.data.polygons:
+            idx = list(poly.vertices)
+            for k in range(1, len(idx) - 1):
+                tris.append((world[idx[0]], world[idx[k]], world[idx[k + 1]]))
+    return tris
+
+
+# Which way a part on a wall faces: (outward x, outward y, rotation_z of a part built facing -Y).
+_FACINGS = {"-Y": (0.0, -1.0, 0.0), "+X": (1.0, 0.0, 90.0), "+Y": (0.0, 1.0, 180.0), "-X": (-1.0, 0.0, 270.0)}
+
+
+def _facing(facing: str):
+    f = str(facing).upper()
+    if f in ("X", "Y"):
+        f = "+" + f
+    if f not in _FACINGS:
+        raise ValueError(f'facing must be "-Y" (south), "+Y" (north), "+X" (east) or "-X" (west), not {facing!r}')
+    return _FACINGS[f]
 
 
 # --------------------------------------------------------------------------- #
@@ -250,7 +287,7 @@ def add_arch(name: str, location: Vec3, width: float, height: float, depth: floa
 
 def extrude_outline(name: str, outline: Sequence[Sequence[float]], depth: float, material, *,
                     location: Vec3 = (0, 0, 0), axis: str = "Y",
-                    rotation: Vec3 | None = None, rotation_z: float = 0.0):
+                    rotation: Vec3 | None = None, rotation_z: float = 0.0, taper: float = 1.0):
     """Flat shape from a 2D outline, given depth along axis. The outline must not cross itself.
 
     The outline's (u, v) points are drawn in the plane across axis:
@@ -258,10 +295,143 @@ def extrude_outline(name: str, outline: Sequence[Sequence[float]], depth: float,
       axis="X": (u, v) is (y, z), a side view.
       axis="Z": (u, v) is (x, y), a plan view. Use it for floors and paths.
     The outline's (0, 0) lands on location; the depth is centred on it.
+    taper shrinks the outline towards its (0, 0) at the +axis end (axis="Z": the top): 1 is a
+    straight prism, 0.5 half size, 0 a point. With axis="Z" and taper=0, a plan outline becomes a
+    pyramid roof of any shape; put (0, 0) where the apex should be.
     Example: extrude_outline("Sign", [(-0.5, 0), (0.5, 0), (0.6, 0.4), (-0.6, 0.4)], 0.05, palette["Wood"], location=(0, 0, 1.2))
     """
-    mesh = _mg.extrude(outline, depth, axis)
+    mesh = _mg.extrude(outline, depth, axis, taper)
     return _new_object(name, mesh, material, location, _rotation(rotation, rotation_z))
+
+
+def add_hip_roof(name: str, location: Vec3, footprint: Vec3 | Sequence[float], height: float, material, *,
+                 overhang: float = 0.2, ridge_axis: str = "X"):
+    """Hipped roof, sloping on all four sides. A square footprint gives a pyramid. location is the centre of the eaves.
+
+    Same arguments as add_gable_roof: footprint is the (x, y) size of the walls, height is from the
+    eaves to the ridge. The ridge runs along ridge_axis and is (long side - short side) long, so all
+    four sides have the same pitch. Use it for bay-window caps, pavilions, kiosks and tower tops.
+    Example: add_hip_roof("BayCap", (0, -4.6, 3.2), (2.2, 1.0), 0.6, palette["Slate"])
+    """
+    fx, fy = (float(v) for v in tuple(footprint)[:2])
+    axis = str(ridge_axis).upper()
+    if axis == "X":
+        mesh = _mg.hip_roof(fx, fy, height, overhang)
+    elif axis == "Y":
+        mesh = _mg.rotate_z(_mg.hip_roof(fy, fx, height, overhang), math.pi / 2)
+    else:
+        raise ValueError(f'ridge_axis must be "X" or "Y", not {ridge_axis!r}')
+    return _new_object(name, mesh, material, location, (0.0, 0.0, 0.0))
+
+
+def add_cross_gable_roof(name: str, main_roof, location: Vec3, footprint: Vec3 | Sequence[float], height: float,
+                         material, *, overhang: float = 0.2, ridge_axis: str = "Y"):
+    """Gable roof for a wing or gabled bay that runs into main_roof: it is lengthened until its ridge meets that roof.
+
+    Arguments as add_gable_roof, plus main_roof, the roof it joins. Give the wing's own footprint;
+    the end nearer main_roof's centre is carried on until the wing's ridge meets main_roof's slope,
+    so the two roofs join with no gap. Give the wing's ridge a lower height than the main ridge.
+    Example: add_cross_gable_roof("PorchRoof", roof, (0, -4.5, 3.0), (2.4, 2.0), 1.2, palette["Slate"])
+    """
+    fx, fy = (float(v) for v in tuple(footprint)[:2])
+    axis = str(ridge_axis).upper()
+    if axis not in ("X", "Y"):
+        raise ValueError(f'ridge_axis must be "X" or "Y", not {ridge_axis!r}')
+    loc = list(_vec3("location", location))
+    i = 0 if axis == "X" else 1
+    along, across = (fx, fy) if axis == "X" else (fy, fx)
+    o = float(overhang)
+    ridge_z = loc[2] + float(height)
+    target = bounds(main_roof)
+    sign = 1.0 if target.centre[i] >= loc[i] else -1.0
+    outer = loc[i] - sign * (along / 2 + o)
+    inner = loc[i] + sign * (along / 2 + o)
+    tris = _world_triangles(_flatten(main_roof))
+    stop = target.centre[i]
+    p, step = inner, 0.05
+    while (p - stop) * sign < 0:
+        point = [loc[0], loc[1]]
+        point[i] = p
+        z = _mg.surface_z(tris, point[0], point[1])
+        if z is not None and z >= ridge_z:
+            break
+        p += sign * step
+    inner = p + sign * step               # a little overlap, so no sliver of sky shows at the join
+    total = abs(inner - outer)
+    loc[i] = (inner + outer) / 2
+    length = max(total - 2 * o, 0.01)
+    if axis == "X":
+        mesh = _mg.gable_roof(length, across, height, o)
+    else:
+        mesh = _mg.rotate_z(_mg.gable_roof(length, across, height, o), math.pi / 2)
+    return _new_object(name, mesh, material, loc, (0.0, 0.0, 0.0))
+
+
+def add_gable_end(name: str, location: Vec3, width: float, height: float, material, *,
+                  depth: float = 0.3, axis: str = "X", wall_height: float = 0.0):
+    """Triangular wall that fills the end of a gable roof. location is the centre of its base, at the eaves.
+
+    width and height match the roof's span and height. axis is the roof's ridge_axis: the gable
+    stands across it, with its depth along it. Centre it on the end wall's face, as for
+    add_crow_gable, so its face doesn't lie on the roof's end face. wall_height > 0 carries the
+    wall down below location by that much, so one piece makes the whole end wall.
+    Example: add_gable_end("EastGable", (2.9, 0, 3.0), 4.0, 1.6, palette["Walls"], axis="X")
+    """
+    outline = _mg.gable_end_outline(width, height, wall_height)
+    return _new_object(name, _mg.extrude(outline, depth, _upright(axis)), material, location, (0.0, 0.0, 0.0))
+
+
+def add_crow_gable(name: str, location: Vec3, width: float, height: float, material, *,
+                   steps: int | None = None, depth: float = 0.5, rise: float = 0.3, axis: str = "X",
+                   wall_height: float = 0.0):
+    """Crow-stepped (corbie-stepped) gable wall with stair-like edges above a pitched roof. location is the centre of its base, at the eaves.
+
+    width and height match the roof it closes (the roof's span across its ridge, and its height);
+    give that roof overhang=0. Centre the gable on the end wall's face (x = +-length / 2 for a roof
+    along X), so the roof's end is buried inside it: a gable face lying exactly on the roof's end
+    face renders as a black patch. axis is the roof's ridge_axis. steps is the number of steps up
+    each side (about 0.6 m treads by default); each step stands rise metres above the roof line,
+    and a flat block one tread wide crowns the apex. wall_height > 0 carries the wall down below
+    location, so one piece makes the whole end wall.
+    Example: add_crow_gable("WestGable", (-5.0, 0, 6.0), 8.0, 4.0, palette["Stone"], steps=5)
+    """
+    outline = _mg.crow_gable_outline(width, height, steps, rise, wall_height)
+    return _new_object(name, _mg.extrude(outline, depth, _upright(axis)), material, location, (0.0, 0.0, 0.0))
+
+
+def add_arched_panel(name: str, location: Vec3, width: float, height: float, depth: float, material, *,
+                     segments: int = 8, axis: str = "Y", rotation_z: float = 0.0):
+    """Solid round-topped slab: an arched door, a blind arch or a window head. location is the centre of its base.
+
+    Unlike add_arch, which is a hollow band, this is filled. height includes the half circle, so
+    it must be at least width / 2. axis is the depth direction, as for add_arch.
+    Example: add_arched_panel("Door", (0, -3.05, 0), 1.2, 2.4, 0.12, palette["Door"])
+    """
+    outline = _mg.arched_panel_outline(width, height, segments)
+    return _new_object(name, _mg.extrude(outline, depth, _upright(axis)), material, location,
+                       _rotation(None, rotation_z))
+
+
+def add_curved_panel(name: str, centre: Vec3, radius: float, angle: float, width: float, height: float,
+                     material, *, thickness: float = 0.1, segments: int | None = None):
+    """Panel curved to sit on the outside of a round wall: a window, door or band on a turret or tower.
+
+    centre is the round wall's axis at the panel's mid height, (x, y, z). The panel's inner face
+    lies on radius (the wall's outer radius) and it stands thickness proud of it. angle is the
+    compass direction of its middle, in degrees counter-clockwise from east: 0 east, 90 north,
+    180 west, 270 south. width is measured along the curve.
+    Example: add_curved_panel("TurretWindow", (4, -3, 8), 1.5, 270, 0.6, 1.0, palette["Glass"])
+    """
+    r = float(radius)
+    if r <= 0:
+        raise ValueError(f"radius must be greater than 0, not {radius}")
+    span = float(width) / r                     # radians
+    if not 0 < span < 2 * math.pi:
+        raise ValueError(f"width {width} is not between 0 and the wall's circumference ({2 * math.pi * r:.2f} m)")
+    n = segments if segments is not None else max(1, int(math.ceil(math.degrees(span) / 20)))
+    mid = math.radians(float(angle))
+    mesh = _mg.arc_panel(r, r + float(thickness), mid - span / 2, mid + span / 2, height, n)
+    return _new_object(name, mesh, material, centre, (0.0, 0.0, 0.0))
 
 
 def revolve(name: str, profile: Sequence[Sequence[float]], material, *, location: Vec3 = (0, 0, 0),
@@ -364,6 +534,74 @@ def place_on(parts, target=None, *, gap: float = 0.0):
     dz = surface + float(gap) - bounds(objs).bottom
     for obj in objs:
         obj.location.z += dz
+    return parts
+
+
+def surface_height(parts, x: float, y: float):
+    """Height of the top surface of parts straight above or below the point (x, y), or None if nothing is there.
+
+    Use it to sit a chimney, dormer, finial or ridge beam on a sloping roof: it reads the slope, so
+    you don't work out the pitch. For a roof's ridge, bounds(roof).top is simpler.
+    Example: chimney_z = surface_height(roof, 2.0, 1.1)
+    """
+    return _mg.surface_z(_world_triangles(_flatten(parts)), float(x), float(y))
+
+
+def point_on_circle(centre: Vec3, radius: float, angle: float) -> tuple[float, float, float]:
+    """The point radius metres from centre at compass angle degrees: 0 east (+X), 90 north, 180 west, 270 south.
+
+    There is no math module in an asset file; use this for anything placed round a circle, such as
+    turret windows, columns or battlements. z is centre's z. The part's rotation_z to face outwards
+    is angle + 90 for a part built facing -Y (south), such as add_window.
+    Example: x, y, z = point_on_circle((4, -3, 8), 1.6, 300)
+    """
+    cx, cy, cz = _vec3("centre", centre)
+    a = math.radians(float(angle))
+    r = float(radius)
+    return cx + r * math.cos(a), cy + r * math.sin(a), cz
+
+
+def clamp_to_plot(parts, size_x: float, size_y: float):
+    """Move parts sideways (x and y only) just far enough that they fit inside a plot centred on the origin.
+
+    size_x and size_y are the plot's full sizes. Parts already inside don't move. If the parts are
+    bigger than the plot, it raises an error naming the overflow, since moving can't fix that.
+    Example: clamp_to_plot(group(house, bay, porch), 24, 24)
+    """
+    objs = _flatten(parts)
+    b = bounds(objs)
+    shift = []
+    for i, size in enumerate((float(size_x), float(size_y))):
+        half = size / 2
+        extent = b.max[i] - b.min[i]
+        if extent > size + 1e-6:
+            raise ValueError(f"the parts are {extent:.2f} m along {'XY'[i]} but the plot is {size:g} m: make them "
+                             f"{extent - size:.2f} m smaller")
+        if b.min[i] < -half:
+            shift.append(-half - b.min[i])
+        elif b.max[i] > half:
+            shift.append(half - b.max[i])
+        else:
+            shift.append(0.0)
+    for obj in objs:
+        obj.location.x += shift[0]
+        obj.location.y += shift[1]
+    return parts
+
+
+def set_outline(parts, scale: float):
+    """Change the thickness of the black outline drawn round parts: 0 hides it, 0.5 halves it, 2 doubles it.
+
+    Use a thinner outline for fine parts that would otherwise render as solid black lines, such as
+    glazing bars, railings or finials, and 0 for glass you want to read as a flat
+    colour. It applies to every view. scale is between 0 and 3.
+    Example: set_outline(window_bars, 0.4)
+    """
+    s = float(scale)
+    if not 0 <= s <= 3:
+        raise ValueError(f"outline scale must be between 0 and 3, not {scale}")
+    for obj in _flatten(parts):
+        obj["outline_scale"] = s
     return parts
 
 
@@ -506,3 +744,148 @@ def mirror(parts, *, axis: str = "X", centre: float = 0.0) -> list:
         new.matrix_basis = world_flip @ obj.matrix_basis @ s
         out.append(new)
     return out
+
+
+# --------------------------------------------------------------------------- #
+# Building parts. Each returns a list of the objects it made.
+# --------------------------------------------------------------------------- #
+
+def add_window(name: str, location: Vec3, width: float, height: float, material, *,
+               frame_material=None, frame: float = 0.1, depth: float = 0.12, facing: str = "-Y") -> list:
+    """Window for a flat wall: a glass pane, and a frame round it if frame_material is given. Returns a list.
+
+    location is the centre of the window on the wall's surface; give the wall face's own x or y.
+    width and height are the glass size; the frame adds frame metres on every side. facing is the
+    way the wall faces: "-Y" (south, the front), "+Y" (north), "+X" (east) or "-X" (west). The
+    pane stands 0.04 m proud of the wall and the frame depth metres, so neither is hidden in it.
+    Example: add_window("Win", (1.5, -3.0, 2.2), 0.8, 1.2, palette["Glass"], frame_material=palette["Trim"])
+    """
+    ox, oy, rz = _facing(facing)
+    ax, ay = -oy, ox                       # along the wall
+    cx, cy, cz = _vec3("location", location)
+    w, h, f, d = float(width), float(height), float(frame), float(depth)
+
+    def at(u, out, z):
+        return (cx + ax * u + ox * out, cy + ay * u + oy * out, cz + z)
+
+    parts = [add_box(name, at(0, 0.01, 0), (w, 0.06, h), material, rz)]
+    if frame_material is not None:
+        fd = d + 0.02
+        parts += [
+            add_box(name + "FrameTop", at(0, d / 2 - 0.01, h / 2 + f / 2), (w + 2 * f, fd, f), frame_material, rz),
+            add_box(name + "FrameBottom", at(0, d / 2 - 0.01, -h / 2 - f / 2), (w + 2 * f, fd, f), frame_material, rz),
+            add_box(name + "FrameLeft", at(-w / 2 - f / 2, d / 2 - 0.01, 0), (f, fd, h), frame_material, rz),
+            add_box(name + "FrameRight", at(w / 2 + f / 2, d / 2 - 0.01, 0), (f, fd, h), frame_material, rz),
+        ]
+    return parts
+
+
+def add_window_grid(name: str, wall, rows: int, cols: int, width: float, height: float, material, *,
+                    facing: str = "-Y", frame_material=None, frame: float = 0.1, depth: float = 0.12,
+                    z_range: Sequence[float] | None = None, across: Sequence[float] | None = None) -> list:
+    """rows x cols evenly spaced windows on one face of wall (an object or list). Returns every part.
+
+    facing picks the face: "-Y" (south), "+Y" (north), "+X" (east) or "-X" (west). Windows are
+    spread evenly across the face, or across across=(low, high) (x for a north or south face, y for
+    east or west), and up its height, or up z_range=(low, high), e.g. to skip a shopfront.
+    width, height, frame and depth are as for add_window.
+    Example: add_window_grid("Upper", walls, 2, 4, 0.8, 1.3, palette["Glass"], z_range=(3.2, 8.5))
+    """
+    r, c = int(rows), int(cols)
+    if r < 1 or c < 1:
+        raise ValueError(f"rows and cols must be 1 or more, not {rows} and {cols}")
+    ox, oy, _rz = _facing(facing)
+    b = bounds(wall)
+    i = 0 if ox == 0 else 1                 # the horizontal axis that runs along the face
+    lo, hi = (b.min[i], b.max[i]) if across is None else (float(across[0]), float(across[1]))
+    zlo, zhi = (b.bottom, b.top) if z_range is None else (float(z_range[0]), float(z_range[1]))
+    pitch, rise = (hi - lo) / c, (zhi - zlo) / r
+    outer = 2 * float(frame) if frame_material is not None else 0.0
+    if pitch < float(width) + outer or rise < float(height) + outer:
+        raise ValueError(f"{r} x {c} windows of {width} x {height} m do not fit in a {hi - lo:.2f} x {zhi - zlo:.2f} m "
+                         "face: use fewer or smaller windows")
+    face = b.min[1] if oy < 0 else b.max[1] if oy > 0 else b.min[0] if ox < 0 else b.max[0]
+    first = [lo + pitch / 2, zlo + rise / 2]
+    loc = [face, first[0]] if i == 1 else [first[0], face]
+    one = add_window(name, (loc[0], loc[1], first[1]), width, height, material, frame_material=frame_material,
+                     frame=frame, depth=depth, facing=facing)
+    parts = list(one)
+    for row in range(r):
+        for col in range(c):
+            if row == 0 and col == 0:
+                continue
+            offset = [0.0, 0.0, row * rise]
+            offset[i] = col * pitch
+            parts += copy_parts(one, offset=offset)
+    return parts
+
+
+def add_canted_bay(name: str, location: Vec3, width: float, depth: float, height: float, material, *,
+                   front_width: float | None = None, glass_material=None, roof_material=None,
+                   roof_height: float = 0.6, sill: float = 0.6, overhang: float = 0.15, facing: str = "-Y") -> list:
+    """Canted (three-sided) bay window: a splayed body, glazing on all three faces and a sloping cap. Returns a list.
+
+    location is the centre of the bay's back edge, on the wall's surface, at the bay's base.
+    width is the back edge, along the wall; depth is how far it projects; front_width is the front
+    face (default width - 2 * depth, sides at 45 degrees). glass_material adds a pane on each face
+    from sill metres up to 0.3 m below the top. roof_material adds a hipped cap, roof_height tall,
+    sloping back to the wall. facing is the way the bay projects: "-Y" (south) by default.
+    Example: add_canted_bay("Bay", (-3, -4, 0), 3.0, 1.0, 3.2, palette["Stone"], glass_material=palette["Glass"], roof_material=palette["Slate"])
+    """
+    w, d, h = float(width), float(depth), float(height)
+    fw = w - 2 * d if front_width is None else float(front_width)
+    if fw < 0.2 or fw > w:
+        raise ValueError(f"front_width {fw:.2f} must be between 0.2 and the width ({w:g}); "
+                         "give front_width, or make the bay shallower")
+    cx, cy, cz = _vec3("location", location)
+    back = 0.1                                       # the body runs this far into the wall, so no seam shows
+    plan = [(-fw / 2, -d), (fw / 2, -d), (w / 2, back), (-w / 2, back)]
+    parts = [extrude_outline(name, plan, h, material, location=(cx, cy, cz + h / 2), axis="Z")]
+    if roof_material is not None:
+        o = float(overhang)
+        cap = [(-fw / 2 - o, -d - o), (fw / 2 + o, -d - o), (w / 2 + o, back), (-w / 2 - o, back)]
+        parts.append(extrude_outline(name + "Roof", cap, roof_height, roof_material,
+                                     location=(cx, cy, cz + h + float(roof_height) / 2), axis="Z", taper=0.0))
+    if glass_material is not None:
+        gh = h - 0.3 - float(sill)
+        if gh < 0.2:
+            raise ValueError(f"the bay is {h:g} m tall, which leaves no room for glass above a {sill:g} m sill")
+        gz = cz + float(sill) + gh / 2
+        parts.append(add_box(name + "GlassFront", (cx, cy - d - 0.02, gz), (fw * 0.75, 0.06, gh), glass_material))
+        sx, sy = (w - fw) / 2, d + back              # each side runs from the front corner to the back corner
+        side = math.hypot(sx, sy)
+        turn = math.degrees(math.atan2(sy, sx))
+        for sgn, label in ((1, "Right"), (-1, "Left")):
+            mx, my = sgn * (fw / 2 + sx / 2), -d + sy / 2
+            nx, ny = sgn * sy / side, -sx / side    # outward normal of that side
+            parts.append(add_box(name + "Glass" + label, (cx + mx + nx * 0.02, cy + my + ny * 0.02, gz),
+                                 (side * 0.7, 0.06, gh), glass_material, sgn * turn))
+    _ox, _oy, rz = _facing(facing)
+    if rz:
+        transform(parts, rotation=(0, 0, rz), pivot=(cx, cy, cz))
+    return parts
+
+
+def add_corbelled_turret(name: str, location: Vec3, radius: float, height: float, material, *,
+                         roof_material=None, roof_height: float | None = None, corbel_height: float | None = None,
+                         overhang: float = 0.15, segments: int = 8) -> list:
+    """Round turret on a corbel, with a conical roof: the Scots Baronial and chateau corner turret. Returns a list.
+
+    location is the centre of the turret's lowest point: the tip of the corbel, where it springs
+    from the wall. The corbel widens from 0.45 x radius to radius over corbel_height (default
+    radius; 0 for a tower that stands on the ground). The drum is height tall above it, and the
+    cone roof (roof_material, default material) is roof_height tall (default 2.2 x radius) and
+    overhangs the drum by overhang. Put windows on the drum with add_curved_panel.
+    Example: add_corbelled_turret("Turret", (4.5, -4.5, 6.0), 1.2, 3.5, palette["Stone"], roof_material=palette["Slate"])
+    """
+    r, h = float(radius), float(height)
+    ch = r if corbel_height is None else float(corbel_height)
+    rh = 2.2 * r if roof_height is None else float(roof_height)
+    cx, cy, cz = _vec3("location", location)
+    parts = []
+    if ch > 0:
+        parts.append(add_frustum(name + "Corbel", (cx, cy, cz + ch / 2), 0.45 * r, r, ch, material, segments=segments))
+    parts.append(add_cylinder(name + "Drum", (cx, cy, cz + ch + h / 2), r, h, material, segments=segments))
+    parts.append(add_cone(name + "Roof", (cx, cy, cz + ch + h + rh / 2), r + float(overhang), rh,
+                          roof_material if roof_material is not None else material, segments=segments))
+    return parts

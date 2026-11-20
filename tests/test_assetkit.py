@@ -15,6 +15,10 @@ EXPECTED_ALL = frozenset([
     "add_gable_roof", "add_arch", "add_rock", "extrude_outline", "revolve", "mesh_from_polygons",
     "duplicate", "array", "radial_array", "mirror", "copy_parts", "group", "transform",
     "bounds", "place_on", "Bounds",
+    # 20 Nov 2026, from the Sonnet assetkit wishlists
+    "add_hip_roof", "add_cross_gable_roof", "add_gable_end", "add_crow_gable", "add_arched_panel",
+    "add_curved_panel", "add_window", "add_window_grid", "add_canted_bay", "add_corbelled_turret",
+    "surface_height", "point_on_circle", "clamp_to_plot", "set_outline",
 ])
 
 # ---------------------------------------------------------------------------

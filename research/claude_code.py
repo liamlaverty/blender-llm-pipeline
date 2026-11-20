@@ -31,6 +31,7 @@ Never passes the host environment to the container; the credential is only in th
 import base64
 import contextlib
 import datetime as dt
+import fcntl
 import hashlib
 import itertools
 import json
@@ -89,21 +90,49 @@ def read_env(path):
 
 
 class _IndexPool:
-    """Network indices, one per call in flight, so no two live agents share a network (spec §3.2)."""
+    """Network indices, one per call in flight, so no two live agents share a network (spec §3.2).
 
-    def __init__(self, indices):
+    Threads in this process share the free list; other processes (two experiments run side by side)
+    are kept off an index by an exclusive ``flock`` on ``<lock_dir>/net-<n>.lock``, which the OS
+    releases if a process dies.
+    """
+
+    def __init__(self, indices, lock_dir=None):
         self._free = list(indices)
         self._lock = threading.Condition()
+        self._lock_dir = lock_dir
+
+    def _lock_path(self, index):
+        directory = self._lock_dir or os.environ.get("BLLM_LOCK_DIR") or os.path.expanduser("~/bllm-sandbox/locks")
+        os.makedirs(directory, exist_ok=True)
+        return os.path.join(directory, "net-{}.lock".format(index))
+
+    def _claim(self):
+        """An index free here and not locked by another process, with its open lock file; or None."""
+        for index in list(self._free):
+            handle = open(self._lock_path(index), "a")
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                handle.close()
+                continue
+            self._free.remove(index)
+            return index, handle
+        return None
 
     @contextlib.contextmanager
     def lease(self):
         with self._lock:
-            while not self._free:
-                self._lock.wait()
-            index = self._free.pop(0)
+            claimed = self._claim()
+            while claimed is None:
+                self._lock.wait(timeout=5)       # another process may release one without notifying us
+                claimed = self._claim()
+        index, handle = claimed
         try:
             yield index
         finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+            handle.close()
             with self._lock:
                 self._free.append(index)
                 self._lock.notify()
@@ -113,6 +142,10 @@ class ClaudeCodeSDK:
     """The ``sdk`` object ``ModelClient`` uses: ``.beta.messages.stream(**request)``."""
 
     _counter = itertools.count(1)
+    # The plan's usage windows as the last call reported them, shared by every loop in the process:
+    # {"five_hour": {"utilization": 0.42, "resetsAt": 1795176600}, ...}.
+    _windows = {}
+    _windows_lock = threading.Lock()
     # One pool for the process: every loop has its own ModelClient and SDK, but they share the networks.
     shared_pool = _IndexPool(NET_INDICES)
 
@@ -120,6 +153,7 @@ class ClaudeCodeSDK:
         self.provider = provider or {}
         self.timeout_s = float(self.provider.get("timeout_s", DEFAULT_TIMEOUT_S))
         self.usage_limit_wait_s = float(self.provider.get("usage_limit_wait_s", DEFAULT_USAGE_LIMIT_WAIT_S))
+        self.usage_ceiling = self.provider.get("usage_ceiling")
         self.env_path = env_path or os.environ.get("BLLM_ENV") or DEFAULT_ENV
         self.runner = runner or self._run
         self.sleep = sleep
@@ -156,6 +190,15 @@ class ClaudeCodeSDK:
         env = read_env(self.env_path)
         waited = 0.0
         while True:
+            reset = self._ceiling_reset()
+            if reset is not None:
+                wait = max(60.0, reset - time.time() + 60)
+                if waited + wait > self.usage_limit_wait_s:
+                    raise _transient("plan usage is over usage_ceiling; reset is {:.0f} min away, past "
+                                     "usage_limit_wait_s".format(wait / 60), 429, "rate_limit_error")
+                self.sleep(wait)
+                waited += wait
+                continue
             outcome = self._attempt(request, context, env)
             if outcome["usage_limit_reset"] is None:
                 return outcome["message"]
@@ -198,6 +241,7 @@ class ClaudeCodeSDK:
         if not events:
             raise _transient("the agent wrote no stream (exit {}): {}".format(code, output.strip()[-300:]))
 
+        self._note_windows(events)
         rejected = [e for e in events if e.get("type") == "rate_limit_event"
                     and (e.get("rate_limit_info") or {}).get("status") == "rejected"]
         result = next((e for e in reversed(events) if e.get("type") == "result"), None)
@@ -230,6 +274,38 @@ class ClaudeCodeSDK:
         self._copy_wishlist(out_dir, context, role, notes)
         self._audit(stream_path, branch, role, agent_id, loop, iteration, effort, started, finished, notes)
         return {"message": message, "usage_limit_reset": None}
+
+    # -- the usage ceiling -------------------------------------------------------------
+
+    def _ceiling(self):
+        """``usage_ceiling``, or ``BLLM_USAGE_CEILING`` from the environment, which wins so it can change mid-run."""
+        value = os.environ.get("BLLM_USAGE_CEILING") or self.usage_ceiling
+        return float(value) if value not in (None, "") else None
+
+    @classmethod
+    def _note_windows(cls, events):
+        for event in events:
+            info = event.get("rate_limit_info") if event.get("type") == "rate_limit_event" else None
+            for name, window in ((info or {}).get("unifiedWindows") or {}).items():
+                if isinstance(window, dict) and "utilization" in window and "resetsAt" in window:
+                    with cls._windows_lock:
+                        cls._windows[name] = {"utilization": float(window["utilization"]),
+                                              "resetsAt": float(window["resetsAt"])}
+
+    def _ceiling_reset(self):
+        """When a window at or over the ceiling resets (the latest of them), or None if calls may go ahead.
+
+        A window whose reset has passed is forgotten until a call reports it again.
+        """
+        ceiling = self._ceiling()
+        if ceiling is None:
+            return None
+        now = time.time()
+        with self._windows_lock:
+            for name in [n for n, w in self._windows.items() if w["resetsAt"] <= now]:
+                del self._windows[name]
+            over = [w["resetsAt"] for w in self._windows.values() if w["utilization"] >= ceiling]
+        return max(over) if over else None
 
     # -- pieces -----------------------------------------------------------------------
 

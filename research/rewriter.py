@@ -47,6 +47,11 @@ DEFAULT_PROMPT = "v3"  # v3 and local-v3: v2 plus "the front faces south, toward
 # local-v1 include docs/asset-rules.md and the workspace examples verbatim, and both changed with
 # the assetkit additions (30 Oct 2026), so running them would teach the model the wrong API.
 RETIRED_PROMPTS = {"v1": "v2", "local-v1": "local-v2"}
+# The rules file each prompt version was written against. The assetkit grew on 20 Nov 2026 (the
+# Sonnet wishlists); prompts from before then keep the rules they were run with, so a paused
+# experiment resumes with the same prompt. Newer versions get docs/asset-rules.md.
+RULES_FILES = {version: "asset-rules.v3.md" for version in ("v2", "v3", "local-v2", "local-v3", "local-v3-agent")}
+CURRENT_RULES = "asset-rules.md"
 SEES_RENDER = ("C", "D")
 DEFAULT_MODEL = "claude-opus-5-5"
 DEFAULT_EFFORT = "high"
@@ -75,7 +80,8 @@ def system_prompt(version):
     """The cached system prompt. Must not vary between calls, or the cache never hits."""
     examples = {name: _read(os.path.join(REPO_ROOT, "workspace", name + ".py")).rstrip() for name in EXAMPLES}
     return load_prompt("rewriter-system", version).substitute(
-        asset_rules=_read(os.path.join(REPO_ROOT, "docs", "asset-rules.md")).rstrip(), **examples)
+        asset_rules=_read(os.path.join(REPO_ROOT, "docs", RULES_FILES.get(version, CURRENT_RULES))).rstrip(),
+        **examples)
 
 
 class RewriterFailure(Exception):

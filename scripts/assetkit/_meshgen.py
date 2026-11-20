@@ -368,26 +368,185 @@ def check_outline(outline: Sequence[Sequence[float]]) -> list[tuple[float, float
     return pts if area > 0 else pts[::-1]
 
 
-def extrude(outline: Sequence[Sequence[float]], depth: float, axis: str = "Y") -> Mesh:
+def extrude(outline: Sequence[Sequence[float]], depth: float, axis: str = "Y", taper: float = 1.0) -> Mesh:
     """Extrude a 2D outline, centred on the origin along ``axis``.
 
     The outline's (u, v) coordinates map to the plane across ``axis``:
     Y -> (x, z), a front view; X -> (y, z), a side view; Z -> (x, y), a plan view.
+    ``taper`` scales the outline about its (0, 0) at the +axis end: 1 is a straight prism, 0 a point.
     """
     axis = _check_axis(axis)
     pts = check_outline(outline)
     d = _positive("depth", depth)
+    k = float(taper)
+    if not 0 <= k <= 1:
+        raise ValueError(f"taper must be between 0 (a point) and 1 (no taper), not {taper}")
     n = len(pts)
-    verts = [(u, v, -d / 2) for u, v in pts] + [(u, v, d / 2) for u, v in pts]
-    faces: list[Face] = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
-    for i in range(n):
-        j = (i + 1) % n
-        faces.append((i, j, n + j, n + i))
+    if k == 1:
+        verts = [(u, v, -d / 2) for u, v in pts] + [(u, v, d / 2) for u, v in pts]
+        faces: list[Face] = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append((i, j, n + j, n + i))
+    else:
+        # The +axis end is w = +d/2 for X and Z, but w = -d/2 for Y, whose map sends w to -y.
+        far = -d / 2 if axis == "Y" else d / 2
+        near_ring = [(u, v, -far) for u, v in pts]
+        if k == 0:
+            verts = near_ring + [(0.0, 0.0, far)]
+            apex = n
+            faces = [tuple(range(n - 1, -1, -1)) if far > 0 else tuple(range(n))]
+            for i in range(n):
+                j = (i + 1) % n
+                faces.append((i, j, apex) if far > 0 else (j, i, apex))
+        else:
+            verts = near_ring + [(u * k, v * k, far) for u, v in pts]
+            faces = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))] if far > 0 else \
+                    [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+            for i in range(n):
+                j = (i + 1) % n
+                faces.append((i, j, n + j, n + i) if far > 0 else (j, i, n + i, n + j))
     if axis == "Y":   # (u, v, w) -> (u, -w, v); proper rotation
         verts = [(u, -w, v) for u, v, w in verts]
     elif axis == "X":  # (u, v, w) -> (w, u, v); proper rotation
         verts = [(w, u, v) for u, v, w in verts]
     return verts, faces
+
+
+def gable_end_outline(width: float, height: float, wall_height: float = 0.0) -> list[tuple[float, float]]:
+    """Triangle for the end wall under a gable roof: base on v = 0, apex at (0, height).
+
+    ``wall_height`` > 0 carries the outline down to v = -wall_height, so one piece is the whole end wall.
+    """
+    a = _positive("width", width) / 2
+    H = _positive("height", height)
+    w = float(wall_height)
+    if w < 0:
+        raise ValueError(f"wall_height must be 0 or more, not {wall_height}")
+    if w == 0:
+        return [(-a, 0.0), (a, 0.0), (0.0, H)]
+    return [(-a, -w), (a, -w), (a, 0.0), (0.0, H), (-a, 0.0)]
+
+
+def crow_steps_for(width: float, tread: float = 0.6) -> int:
+    """The default number of steps on each side of a crow-stepped gable: treads of about ``tread`` m."""
+    return max(2, int(round(_positive("width", width) / 2 / tread - 0.5)))
+
+
+def crow_gable_outline(width: float, height: float, steps: int | None = None, rise: float = 0.3,
+                       wall_height: float = 0.0) -> list[tuple[float, float]]:
+    """Crow-stepped gable: ``steps`` square steps up each side of the roof line, and a flat top block.
+
+    The roof line runs from (-width/2, 0) to (0, height). Every step stands at least ``rise`` above it,
+    so a roof of that size, with no overhang along its ridge, stays hidden behind the gable.
+    """
+    a = _positive("width", width) / 2
+    H = _positive("height", height)
+    n = crow_steps_for(width) if steps is None else int(steps)
+    if n < 1 or n > 20:
+        raise ValueError(f"steps must be between 1 and 20, not {steps}")
+    r = float(rise)
+    if r < 0:
+        raise ValueError(f"rise must be 0 or more, not {rise}")
+    w = float(wall_height)
+    if w < 0:
+        raise ValueError(f"wall_height must be 0 or more, not {wall_height}")
+    t = a / (n + 0.5)                    # tread; the top block is one tread wide
+    left = [(-a, -w)] if w > 0 else [(-a, 0.0)]
+    x = -a
+    for k in range(n):
+        top = H * (k + 1) * t / a + r    # clears the roof line at the step's inner corner
+        left += [(x, top), (x + t, top)]
+        x += t
+    left.append((x, H + r))              # x is now -t/2: the top block
+    right = [(-u, v) for u, v in reversed(left)]
+    pts = left + right
+    return [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
+
+
+def arched_panel_outline(width: float, height: float, segments: int = 8) -> list[tuple[float, float]]:
+    """Solid round-topped panel (a door or a blind arch): base on v = 0, sides up to the spring, a half circle."""
+    W, H = _positive("width", width), _positive("height", height)
+    n = _check_segments(segments, minimum=2)
+    R = W / 2
+    spring = H - R
+    if spring < 0:
+        raise ValueError(f"height ({H:g}) must be at least half the width ({R:g}) for a round-topped panel")
+    pts = [(-R, 0.0), (R, 0.0)]
+    if spring > 0:
+        pts.append((R, spring))
+    pts += [(R * math.cos(math.pi * k / n), spring + R * math.sin(math.pi * k / n)) for k in range(1, n)]
+    if spring > 0:
+        pts.append((-R, spring))
+    return pts
+
+
+def hip_roof(length: float, width: float, height: float, overhang: float = 0.2) -> Mesh:
+    """Hipped roof with its ridge along X, sloping on all four sides. Origin at the centre of the eaves (z = 0).
+
+    The ridge is (length - width) long, so every side has the same pitch. A square footprint gives a pyramid.
+    """
+    L, W, H = _positive("length", length), _positive("width", width), _positive("height", height)
+    o = float(overhang)
+    if o < 0:
+        raise ValueError(f"overhang must be 0 or more, not {overhang}")
+    hx, hy = L / 2 + o, W / 2 + o
+    r = max(hx - hy, 0.0)
+    base = [(-hx, -hy, 0.0), (hx, -hy, 0.0), (hx, hy, 0.0), (-hx, hy, 0.0)]
+    if r < 1e-9:
+        verts = base + [(0.0, 0.0, H)]
+        faces = [(0, 3, 2, 1), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)]
+    else:
+        verts = base + [(-r, 0.0, H), (r, 0.0, H)]
+        faces = [(0, 3, 2, 1), (0, 1, 5, 4), (2, 3, 4, 5), (3, 0, 4), (1, 2, 5)]
+    return verts, _orient_convex(verts, faces)
+
+
+def arc_panel(radius_inner: float, radius_outer: float, angle_start: float, angle_end: float,
+              height: float, segments: int = 2) -> Mesh:
+    """Curved slab: the part of a tube between two angles (radians, counter-clockwise from +X), centred on z = 0."""
+    ri, ro = _positive("radius", radius_inner), _positive("radius", radius_outer)
+    if ri >= ro:
+        raise ValueError(f"the inner radius ({ri:g}) must be smaller than the outer radius ({ro:g})")
+    a0, a1 = float(angle_start), float(angle_end)
+    if not 0 < a1 - a0 < 2 * math.pi:
+        raise ValueError("the panel must span more than 0 and less than a full turn")
+    n = _check_segments(segments, minimum=1)
+    h = _positive("height", height) / 2
+    verts: list[Vec3] = []
+    for k in range(n + 1):
+        a = a0 + (a1 - a0) * k / n
+        c, s = math.cos(a), math.sin(a)
+        verts += [(ri * c, ri * s, -h), (ro * c, ro * s, -h), (ri * c, ri * s, h), (ro * c, ro * s, h)]
+
+    def ib(k): return 4 * k
+    def ob(k): return 4 * k + 1
+    def it(k): return 4 * k + 2
+    def ot(k): return 4 * k + 3
+
+    faces: list[Face] = []
+    for k in range(n):
+        faces += [(ob(k), ob(k + 1), ot(k + 1), ot(k)), (ib(k + 1), ib(k), it(k), it(k + 1)),
+                  (ot(k), ot(k + 1), it(k + 1), it(k)), (ob(k + 1), ob(k), ib(k), ib(k + 1))]
+    faces += [(ib(0), ob(0), ot(0), it(0)), (it(n), ot(n), ob(n), ib(n))]
+    return verts, _outwards(verts, faces)
+
+
+def surface_z(triangles: Sequence[tuple[Vec3, Vec3, Vec3]], x: float, y: float) -> float | None:
+    """Highest z at which the vertical line through (x, y) meets any of ``triangles``, or None if it misses."""
+    best = None
+    for a, b, c in triangles:
+        det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(det) < 1e-12:
+            continue                      # a vertical face: the line runs along it, not through it
+        l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / det
+        l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / det
+        l3 = 1 - l1 - l2
+        if min(l1, l2, l3) < -1e-9:
+            continue
+        z = l1 * a[2] + l2 * b[2] + l3 * c[2]
+        best = z if best is None else max(best, z)
+    return best
 
 
 def arch_outline(width: float, height: float, thickness: float, segments: int = 8) -> list[tuple[float, float]]:

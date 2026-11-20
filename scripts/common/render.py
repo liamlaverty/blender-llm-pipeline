@@ -55,6 +55,51 @@ def enable_outlines(thickness, crease_angle=135.0):
     lineset.select_edge_mark = False
     lineset.linestyle.color = (0.0, 0.0, 0.0)
     lineset.linestyle.thickness = thickness
+    _scaled_outlines(settings, lineset, thickness)
+
+
+OUTLINE_SCALE_PROPERTY = "outline_scale"  # set by assetkit.set_outline
+
+
+def _scaled_outlines(settings, base, thickness):
+    """Draw objects tagged by ``assetkit.set_outline`` with their own lineset, ``scale`` x ``thickness`` thick.
+
+    Does nothing to a scene with no tagged objects, so every other render is unchanged. Safe to call
+    again (the export renders once per zoom): the linesets and collections are reused by name.
+    """
+    groups = {}
+    for obj in bpy.context.scene.objects:
+        if OUTLINE_SCALE_PROPERTY in obj.keys():
+            scale = round(float(obj[OUTLINE_SCALE_PROPERTY]), 3)
+            if scale != 1.0:
+                groups.setdefault(scale, []).append(obj)
+    if not groups:
+        return
+
+    def collection(name, objects):
+        coll = bpy.data.collections.get(name) or bpy.data.collections.new(name)
+        for obj in objects:
+            if obj.name not in coll.objects:
+                coll.objects.link(obj)
+        return coll
+
+    every = collection("OutlineScaled", [obj for objs in groups.values() for obj in objs])
+    base.select_by_collection = True
+    base.collection = every
+    base.collection_negation = "EXCLUSIVE"
+    for scale, objects in sorted(groups.items()):
+        if scale == 0:
+            continue                       # excluded from the base lineset and given none of its own
+        name = "Outlines x{:g}".format(scale)
+        lineset = settings.linesets.get(name) or settings.linesets.new(name)
+        for attr in ("select_silhouette", "select_border", "select_crease"):
+            setattr(lineset, attr, True)
+        lineset.select_edge_mark = False
+        lineset.select_by_collection = True
+        lineset.collection = collection("Outline x{:g}".format(scale), objects)
+        lineset.collection_negation = "INCLUSIVE"
+        lineset.linestyle.color = (0.0, 0.0, 0.0)
+        lineset.linestyle.thickness = thickness * scale
 
 
 def render_to(output_path):

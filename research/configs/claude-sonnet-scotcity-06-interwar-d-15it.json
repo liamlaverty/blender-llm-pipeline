@@ -1,0 +1,73 @@
+{
+  "id": "claude-sonnet-scotcity-06-interwar-d-15it",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "scotcity_06_interwar_briefs_art_deco_cinema",
+    "scotcity_06_interwar_briefs_art_deco_factory",
+    "scotcity_06_interwar_briefs_art_deco_villa",
+    "scotcity_06_interwar_briefs_branch_library_deco",
+    "scotcity_06_interwar_briefs_bus_garage_interwar",
+    "scotcity_06_interwar_briefs_concrete_grain_silos",
+    "scotcity_06_interwar_briefs_council_semi",
+    "scotcity_06_interwar_briefs_curved_balcony_flats",
+    "scotcity_06_interwar_briefs_curved_corner_office",
+    "scotcity_06_interwar_briefs_deco_department_store",
+    "scotcity_06_interwar_briefs_deco_office_block",
+    "scotcity_06_interwar_briefs_deco_petrol_station",
+    "scotcity_06_interwar_briefs_electricity_substation",
+    "scotcity_06_interwar_briefs_four_in_a_block",
+    "scotcity_06_interwar_briefs_interwar_brick_church",
+    "scotcity_06_interwar_briefs_interwar_fire_station",
+    "scotcity_06_interwar_briefs_interwar_police_station",
+    "scotcity_06_interwar_briefs_interwar_primary_school",
+    "scotcity_06_interwar_briefs_interwar_red_brick_tenement",
+    "scotcity_06_interwar_briefs_interwar_town_hall",
+    "scotcity_06_interwar_briefs_maternity_hospital",
+    "scotcity_06_interwar_briefs_open_air_lido",
+    "scotcity_06_interwar_briefs_palais_dance_hall",
+    "scotcity_06_interwar_briefs_roadhouse_hotel",
+    "scotcity_06_interwar_briefs_steel_house",
+    "scotcity_06_interwar_briefs_stepped_government_offices",
+    "scotcity_06_interwar_briefs_telephone_exchange",
+    "scotcity_06_interwar_briefs_thirties_bungalow",
+    "scotcity_06_interwar_briefs_war_memorial_cenotaph"
+  ],
+  "brief_dir": "research/briefs/small-town-combined-briefs",
+  "iterations": 15,
+  "budget_usd": 150,
+  "provider": {
+    "transport": "claude-code",
+    "timeout_s": 1800,
+    "usage_limit_wait_s": 604800,
+    "usage_ceiling": 0.9
+  },
+  "max_tokens": 24000,
+  "concurrency": 2,
+  "models": {
+    "rewriter": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "max_tokens": 10000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v4-agent",
+    "critic": "v2"
+  },
+  "prices": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}
