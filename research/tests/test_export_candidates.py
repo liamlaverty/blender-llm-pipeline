@@ -191,6 +191,10 @@ def test_the_review_pages_helpers(tmp_path):
     assert json.loads(result["rejected"])["decision"] == "reject" and json.loads(result["rejected"])["run_dir"] is None
     assert result["can_approve"] == [True, False, False], "only accepted runs whose export isn't rejected"
     assert result["show"] == ["views", "game", "model"]
+    assert result["styles"] == ["all", "north", "east", "south", "west"]
+    assert result["thumbs"] == [{"path": "o.png", "alt": "all four views"}, {"path": "e.png", "alt": "looking east"},
+                                {"path": "s.png", "alt": "looking south"}, None, None], \
+        "the sheet, else south for older data; nothing for a view that wasn't rendered"
     viewer = result["viewer"]
     spec = json.loads((Path(REPO_ROOT) / "research" / "export" / "game-spec.json").read_text())
     e = math.radians(spec["elevation_deg"])

@@ -109,7 +109,8 @@ body {
 }
 .nav-header label { font-size: var(--size-step-00); font-weight: var(--font-medium); }
 
-/* ── Layout: the two builders on the left, the brief and criteria on the right ── */
+/* ── Layout: the builders stacked on the left, each with its iterations beside the run in view;
+      the brief and criteria on the right ── */
 .viewer { display: flex; flex-direction: column; height: calc(100vh - 2.6rem); }
 .content-grid { display: flex; flex: 1; overflow: hidden; }
 .left-panel { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -130,9 +131,13 @@ body {
 .toolbar label { font-size: var(--size-step-000); text-transform: uppercase; letter-spacing: var(--uppercase-kerning); }
 .toolbar .hint { margin-left: auto; font-size: var(--size-step-000); opacity: 0.7; }
 
-.builders { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.builder { padding: var(--space-s); border-right: 1px solid var(--color-border); min-width: 0; }
-.builder:last-child { border-right: none; }
+.builders { flex: 1; overflow: auto; display: flex; flex-direction: column; }
+.builder { padding: var(--space-s); border-bottom: 1px solid var(--color-border); min-width: 0; }
+.builder:last-child { border-bottom: none; }
+.builder-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-s); align-items: start; }
+.runs { min-width: 0; }
+.runs .rep-label:first-child { margin-top: 0; }
+.builder-body .focus { margin-top: 0; position: sticky; top: 0; }
 .builder-head { display: flex; align-items: baseline; gap: var(--space-xs); flex-wrap: wrap; margin-bottom: var(--space-xs); }
 .builder-head h2 { font-size: var(--size-step-1); color: var(--color-highlight); }
 .builder-head .stats { font-family: var(--font-mono); font-size: var(--size-step-000); }
@@ -219,8 +224,8 @@ table.criteria tfoot td { font-weight: var(--font-bold); font-family: var(--font
   .right-panel { width: 100%; min-width: 0; border-left: none; border-top: 1px solid var(--color-border); }
 }
 @media (max-width: 768px) {
-  .builders { grid-template-columns: 1fr; }
-  .builder { border-right: none; border-bottom: 1px solid var(--color-border); }
+  .builder-body { grid-template-columns: 1fr; }
+  .builder-body .focus { position: static; }
 }
 </style>
 </head>
@@ -255,6 +260,14 @@ table.criteria tfoot td { font-weight: var(--font-bold); font-family: var(--font
           <option value="views">Research views</option>
           <option value="game">Game tiles</option>
           <option value="model">3D model</option>
+        </select>
+        <label for="style-select">Style</label>
+        <select id="style-select" title="What each iteration's thumbnail shows">
+          <option value="all">All directions</option>
+          <option value="north">North</option>
+          <option value="east">East</option>
+          <option value="south">South</option>
+          <option value="west">West</option>
         </select>
         <span class="hint">← → briefs · click a run to inspect it · click a view to enlarge</span>
       </div>

@@ -10,8 +10,8 @@
 // an approval.
 //
 // Also kept in localStorage, as conveniences: the approver's name, which brief is open, which run
-// is in view for each builder, whether research views, game tiles or the 3D model are shown, and
-// the 3D model's rotation.
+// is in view for each builder, whether research views, game tiles or the 3D model are shown, which
+// view the thumbnails show, and the 3D model's rotation.
 //
 // The 3D view (viewer.js, three.js) is imported only when it's chosen. Each focused run with an
 // asset.glb gets a viewer; every render() disposes of the previous ones, so at most two WebGL
@@ -43,13 +43,22 @@ export function approvalsFileName(set) {
 }
 export const VIEW_ORDER = ["north", "east", "south", "west"];
 export const SHOW = ["views", "game", "model"];
+export const STYLES = ["all", ...VIEW_ORDER];  // what each run's thumbnail shows: the four-view sheet, or one view
 export const SPEC_PATH = "/research/export/game-spec.json";
 const VERDICT_MARK = { pass: "P", fail: "F", unsure: "?" };
 
 export const DECISIONS = ["approve", "reject"];
 
 export function emptyState() {
-  return { brief: null, focus: {}, view: "views", rotation: 0, approver: "owner", decisions: {} };
+  return { brief: null, focus: {}, view: "views", style: "all", rotation: 0, approver: "owner", decisions: {} };
+}
+
+// A run's thumbnail in the given style: { path, alt }, or null when it didn't render. "all" is the
+// four-view sheet, or the south view for review data built before sheets were listed.
+export function thumbPicture(run, style) {
+  if (style === "all" && run.overview) return { path: run.overview, alt: "all four views" };
+  const direction = VIEW_ORDER.includes(style) ? style : "south";
+  return run.views[direction] ? { path: run.views[direction], alt: "looking " + direction } : null;
 }
 
 // Approve ``run`` (from builder k) as the brief's asset, or reject the brief when run is null.
@@ -221,6 +230,8 @@ export async function init(win = window) {
   const params = new URLSearchParams(win.location.search);
   if (params.get("brief")) state.brief = params.get("brief");
   if (SHOW.includes(params.get("view"))) state.view = params.get("view");
+  if (STYLES.includes(params.get("style"))) state.style = params.get("style");
+  if (!STYLES.includes(state.style)) state.style = "all";
   let index = Math.max(0, data.briefs.findIndex((b) => b.id === state.brief));
   const persist = () => { $("storage-warning").hidden = saveState(win, key, state); };
 
@@ -232,6 +243,12 @@ export async function init(win = window) {
   $("view-select").value = state.view;
   $("view-select").addEventListener("change", (event) => {
     state.view = event.target.value;
+    persist();
+    render();
+  });
+  $("style-select").value = state.style;
+  $("style-select").addEventListener("change", (event) => {
+    state.style = event.target.value;
     persist();
     render();
   });
@@ -286,13 +303,10 @@ export async function init(win = window) {
 
   function thumb(brief, k, run, focused) {
     const group = statusGroup(run.status);
-    // All four views on one sheet, so a long loop can be scanned without clicking each run; the
-    // south view for review data built before sheets were listed.
-    const picture = run.overview
-      ? element(doc, "img", { src: src(run.overview), alt: "Iteration " + run.iteration + ", all four views", loading: "lazy" })
-      : run.views.south
-        ? element(doc, "img", { src: src(run.views.south), alt: "Iteration " + run.iteration + ", looking south", loading: "lazy" })
-        : element(doc, "div", { class: "no-render", text: run.status.replace("_", " ") });
+    const shown = thumbPicture(run, state.style);
+    const picture = shown
+      ? element(doc, "img", { src: src(shown.path), alt: "Iteration " + run.iteration + ", " + shown.alt, loading: "lazy" })
+      : element(doc, "div", { class: "no-render", text: run.status.replace("_", " ") });
     return element(doc, "button", {
       type: "button", class: "thumb" + (focused ? " focused" : ""), title: run.reason || STATUS_TEXT[group],
       onclick: () => setFocus(brief, k, run.run_dir),
@@ -506,12 +520,14 @@ export async function init(win = window) {
           element(doc, "h2", { text: data.builders[k].builder + " build" }),
           element(doc, "span", { class: "stats", text: stats.accepted + "/" + stats.runs + " accepted · " + stats.outside +
             " outside plot · " + (stats.tall ? stats.tall + " too tall · " : "") + stats.errors + " errors · " + stats.selected + " selected" })));
+      // The iterations on the left, one row of thumbnails per repetition; the run in view beside them.
+      const runs = element(doc, "div", { class: "runs" });
       for (const rep of Object.keys(builder.reps).sort()) {
-        column.append(element(doc, "p", { class: "rep-label", text: rep }));
-        column.append(element(doc, "div", { class: "thumbs" },
+        runs.append(element(doc, "p", { class: "rep-label", text: rep }));
+        runs.append(element(doc, "div", { class: "thumbs" },
           ...builder.reps[rep].map((run) => thumb(brief, k, { ...run, rep }, focused[k]?.run_dir === run.run_dir))));
       }
-      column.append(focusPanel(brief, k, focused[k]));
+      column.append(element(doc, "div", { class: "builder-body" }, runs, focusPanel(brief, k, focused[k])));
       return column;
     });
     $("builders").replaceChildren(...columns);

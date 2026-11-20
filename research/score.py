@@ -7,7 +7,8 @@ For each finished loop:
 1. the selector picks a run (``research.select``) and the choice goes to ``selections.jsonl``;
 2. the judge scores, in fresh calls, the first run that rendered, the selected run and the last
    run (``judgements/absolute.jsonl``), plus the loop's first and last N runs with
-   ``--first-iterations N`` and ``--last-iterations N``;
+   ``--first-iterations N`` and ``--last-iterations N``. With ``--last-window N``, steps 1 and 2 see
+   only each loop's last N runs;
 3. the selected run is compared with the first and with the last (``judgements/pairwise.jsonl``),
    from their absolute judgements: whichever passes more criteria wins
    (``judge.pairwise_from_absolute``). No extra calls, and no order to be biased by.
@@ -153,13 +154,17 @@ def run_all(jobs, work, done, failed, max_workers):
 
 
 def score_experiment(experiment_dir, settings, judge=None, selector=None, only=None, stages=STAGES, log=print,
-                     first=0, last=0):
+                     first=0, last=0, window=0):
     """Select and/or score every finished loop in ``experiment_dir``. Returns ``{loop: selected run}``.
 
     Three passes: select every loop that needs it, judge every run that needs it (also each loop's
     ``first`` and ``last`` runs; see ``to_judge``), then derive the pairwise comparisons. The first
     two send their calls ``workers(settings, stage)`` at a time.
+
+    With ``window``, only each loop's last ``window`` runs are considered: the selector chooses among
+    them, and every one of them is judged. For long loops that settle, where earlier runs don't matter.
     """
+    last = max(last, window)
     rows = Ledger(os.path.join(experiment_dir, "ledger.jsonl")).rows()
     rerendered = load_mapping(experiment_dir)
     original = {new: old for old, new in rerendered.items()}
@@ -184,6 +189,8 @@ def score_experiment(experiment_dir, settings, judge=None, selector=None, only=N
     for loop_key, brief_id, history in finished_loops(rows, rerendered):
         if only and loop_key not in only:
             continue
+        if window:
+            history = history[-window:]
         loops.append((loop_key, history, briefs_module.parse(os.path.join(config_module.brief_dir(config), brief_id + ".md"))))
 
     # 1. Select.
@@ -273,13 +280,15 @@ def main(argv=None):
                         help="also judge each loop's first N runs")
     parser.add_argument("--last-iterations", type=int, default=0, metavar="N",
                         help="also judge each loop's last N runs (a run in both is judged once)")
+    parser.add_argument("--last-window", type=int, default=0, metavar="N",
+                        help="consider only each loop's last N runs: select among them and judge all of them")
     args = parser.parse_args(argv)
-    if args.first_iterations < 0 or args.last_iterations < 0:
-        parser.error("--first-iterations and --last-iterations can't be negative")
+    if min(args.first_iterations, args.last_iterations, args.last_window) < 0:
+        parser.error("--first-iterations, --last-iterations and --last-window can't be negative")
     score_experiment(args.experiment_dir, load_settings(args.config),
                      only=set(args.only.split(",")) if args.only else None,
                      stages=(args.stage,) if args.stage else STAGES,
-                     first=args.first_iterations, last=args.last_iterations)
+                     first=args.first_iterations, last=args.last_iterations, window=args.last_window)
     return 0
 
 

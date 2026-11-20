@@ -454,6 +454,21 @@ def test_score_can_judge_a_loops_first_and_last_runs(tmp_path):
         "it1": ["first_ok"], "it2": ["it2"], "it3": ["it3"], "it5": ["it5"], "it6": ["last", "selected"]}
 
 
+def test_a_last_window_selects_and_judges_only_a_loops_last_runs(tmp_path):
+    from research import score
+    from research.select import Selector
+    experiment, key = _experiment(tmp_path, statuses=("ok", "ok", "ok", "build_error", "ok", "ok"))
+    ledger, client = _client(tmp_path, AutoSDK(), "c")
+    judge = Judge(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
+    selector = Selector(SELECT_SETTINGS, ledger, str(tmp_path), client=client)
+    score.score_experiment(str(experiment), SELECT_SETTINGS, judge=judge, selector=selector, log=lambda *a: None,
+                           window=3)
+    (selection,) = [json.loads(l) for l in open(experiment / "selections.jsonl")]
+    assert [run.split("/")[-1] for run in selection["candidates"]] == ["it5", "it6"]
+    absolute = [json.loads(l) for l in open(experiment / "judgements" / "absolute.jsonl")]
+    assert sorted(row["run_dir"].split("/")[-1] for row in absolute) == ["it4", "it5", "it6"]
+
+
 def test_first_and_last_runs_that_overlap_are_judged_once():
     from harness.loop import Iteration
     from research import score

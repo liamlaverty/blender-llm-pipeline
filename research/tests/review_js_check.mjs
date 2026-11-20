@@ -1,7 +1,8 @@
 // Run by test_export_candidates.py: exercises review.js's pure helpers on a candidates file and
 // prints JSON for Python to check.
 import { allRuns, approvalsFileName, builderStats, canApprove, comparison, dataPath, decide, defaultFocus, emptyState,
-         exportApprovals, importApprovals, judgesIn, passCount, setFromSearch, SHOW, statusGroup, storageKey } from "../export/review.js";
+         exportApprovals, importApprovals, judgesIn, passCount, setFromSearch, SHOW, statusGroup, storageKey,
+         STYLES, thumbPicture } from "../export/review.js";
 import { blenderToGltf, cameraDirection, gradientTexels, gridCells, gridLines, orthoHalfExtents, southMarker } from "../export/viewer-math.js";
 import { readFileSync } from "node:fs";
 
@@ -22,6 +23,9 @@ const rejected = emptyState();
 decide(rejected, data, brief, null, null, "none good enough", "2026-11-01T11:00:00.000Z");
 const throws = (search) => { try { setFromSearch(search); return false; } catch { return true; } };
 const setRow = (search) => { const set = setFromSearch(search); return [set, dataPath(set), storageKey(set), approvalsFileName(set)]; };
+const sheet = { overview: "o.png", views: { north: "n.png", east: "e.png", south: "s.png", west: "w.png" } };
+const southOnly = { views: { south: "s.png" } };
+const unrendered = { views: {} };
 const outside = allRuns(brief.builders[0]).find((run) => run.status === "outside_plot");
 
 console.log(JSON.stringify({
@@ -38,6 +42,9 @@ console.log(JSON.stringify({
   sets: { default: setRow("?brief=x"), named: setRow("?set=old-town&view=game"),
           bad: ["?set=renders", "?set=../x", "?set=Old"].map(throws) },
   show: SHOW,
+  styles: STYLES,
+  thumbs: [["all", sheet], ["east", sheet], ["all", southOnly], ["north", southOnly], ["all", unrendered]]
+    .map(([style, run]) => thumbPicture(run, style)),
   viewer: {
     camera: [0, 1, 2, 3].map((r) => cameraDirection(spec, r)),
     axes: blenderToGltf([1, 2, 3]),
