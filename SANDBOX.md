@@ -139,7 +139,7 @@ caffeinate -i python -m research.experiment run research/configs/claude-sonnet-<
 nohup caffeinate -i bash scripts/claude-sandbox/run-queue.sh 2 research/configs/claude-sonnet-a.json research/configs/claude-sonnet-b.json … \
     > experiments/_queue-<date>.log 2>&1 &
 
-# 3c. One scotcity sub-genre on its own (01 old town … 09 contemporary)
+# 3c. One scotcity sub-genre on its own (01 old town … 09 contemporary; the 4-iteration configs)
 bash scripts/claude-sandbox/run-scotcity.sh 03
 
 # 4. When every run is finished: lists what's left, saves the proxy log, removes only after a typed "yes"

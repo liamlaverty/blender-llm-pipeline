@@ -1,5 +1,5 @@
 {
-  "id": "claude-sonnet-scotcity-07-postwar-d-15it",
+  "id": "claude-sonnet-scotcity-07-postwar-d-4it",
   "variants": [
     "D"
   ],
@@ -36,8 +36,8 @@
     "scotcity_07_postwar_briefs_tent_roof_church"
   ],
   "brief_dir": "research/briefs/small-town-combined-briefs",
-  "iterations": 15,
-  "budget_usd": 150,
+  "iterations": 4,
+  "budget_usd": 50,
   "provider": {
     "transport": "claude-code",
     "timeout_s": 1800,

@@ -1,5 +1,5 @@
 {
-  "id": "claude-sonnet-scotcity-08-late-20c-d-15it",
+  "id": "claude-sonnet-scotcity-08-late-20c-d-4it",
   "variants": [
     "D"
   ],
@@ -36,8 +36,8 @@
     "scotcity_08_late_20c_briefs_warehouse_loft_conversion"
   ],
   "brief_dir": "research/briefs/small-town-combined-briefs",
-  "iterations": 15,
-  "budget_usd": 150,
+  "iterations": 4,
+  "budget_usd": 50,
   "provider": {
     "transport": "claude-code",
     "timeout_s": 1800,

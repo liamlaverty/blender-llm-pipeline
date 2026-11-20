@@ -1,5 +1,5 @@
 {
-  "id": "claude-sonnet-scotcity-06-interwar-d-15it",
+  "id": "claude-sonnet-scotcity-06-interwar-d-4it",
   "variants": [
     "D"
   ],
@@ -36,8 +36,8 @@
     "scotcity_06_interwar_briefs_war_memorial_cenotaph"
   ],
   "brief_dir": "research/briefs/small-town-combined-briefs",
-  "iterations": 15,
-  "budget_usd": 150,
+  "iterations": 4,
+  "budget_usd": 50,
   "provider": {
     "transport": "claude-code",
     "timeout_s": 1800,
