@@ -287,8 +287,9 @@ def _windows(utilization, resets_in):
         "seven_day": {"utilization": utilization, "resetsAt": time.time() + resets_in, "status": "allowed"}}}}
 
 
-def test_usage_ceiling_pauses_before_the_next_call_until_the_window_resets(sandbox, monkeypatch):
+def test_usage_ceiling_pauses_before_the_next_call_until_the_window_resets(sandbox, monkeypatch, tmp_path):
     monkeypatch.delenv("BLLM_USAGE_CEILING", raising=False)
+    monkeypatch.setenv("BLLM_USAGE_POLICY", str(tmp_path / "none.json"))
     ClaudeCodeSDK._windows.clear()
     sleeps = []
     runner = FakeRunner({"events": _events() + [_windows(0.93, 900)], "files": {"asset.py": ASSET}},
@@ -303,16 +304,40 @@ def test_usage_ceiling_pauses_before_the_next_call_until_the_window_resets(sandb
     assert len(sleeps) == 1 and 900 <= sleeps[0] <= 1000 and len(runner.calls) == 2
 
 
-def test_usage_ceiling_off_and_environment_override(sandbox, monkeypatch):
+def test_usage_ceiling_off_and_environment_override(sandbox, monkeypatch, tmp_path):
+    monkeypatch.setenv("BLLM_USAGE_POLICY", str(tmp_path / "none.json"))
     ClaudeCodeSDK._windows.clear()
     ClaudeCodeSDK._note_windows([_windows(0.95, 600)])
     sdk = _sdk(sandbox, FakeRunner({}))
     monkeypatch.delenv("BLLM_USAGE_CEILING", raising=False)
-    assert sdk._ceiling_reset() is None                    # no ceiling configured
+    assert sdk._usage_hold() is None                       # no ceiling configured
     monkeypatch.setenv("BLLM_USAGE_CEILING", "0.97")
-    assert sdk._ceiling_reset() is None
+    assert sdk._usage_hold() is None
     monkeypatch.setenv("BLLM_USAGE_CEILING", "0.9")
-    assert sdk._ceiling_reset() == pytest.approx(time.time() + 600, abs=5)
+    assert sdk._usage_hold()[0] == pytest.approx(time.time() + 600, abs=5)
+    ClaudeCodeSDK._windows.clear()
+
+
+def test_pace_holds_a_window_to_its_elapsed_share(sandbox, monkeypatch, tmp_path):
+    """Owner's rule (20 Nov 2026): the five-hour window at no more than 20 points an hour."""
+    policy = tmp_path / "usage-policy.json"
+    policy.write_text('{"ceiling": 0.9, "pace": {"five_hour": 1.0}}')
+    monkeypatch.setenv("BLLM_USAGE_POLICY", str(policy))
+    monkeypatch.delenv("BLLM_USAGE_CEILING", raising=False)
+    sdk = _sdk(sandbox, FakeRunner({}))
+    now = time.time()
+
+    def five_hour(used, hours_left):
+        ClaudeCodeSDK._windows.clear()
+        ClaudeCodeSDK._windows["five_hour"] = {"utilization": used, "resetsAt": now + hours_left * 3600}
+        return sdk._usage_hold()
+
+    assert five_hour(0.35, 3) is None                       # 2 h gone: 40% allowed
+    until, why = five_hour(0.45, 3)                          # 45% is due at 2.25 h: wait 15 min
+    assert until == pytest.approx(now + 900, abs=5) and "pace" in why
+    assert five_hour(0.19, 4) is None and five_hour(0.21, 4) is not None
+    policy.write_text('{"ceiling": 0.9}')                   # edits apply to the next call
+    assert five_hour(0.45, 3) is None
     ClaudeCodeSDK._windows.clear()
 
 

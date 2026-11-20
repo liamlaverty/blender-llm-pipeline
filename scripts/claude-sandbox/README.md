@@ -56,6 +56,11 @@ Two provider keys keep a long run from using all of it:
   or seven-day) at or above this share, the call waits for that window to reset. The configs use
   0.9, which leaves a tenth of each window for the owner. `BLLM_USAGE_CEILING=0.8` in the
   environment overrides it for calls still to come; it's read before each call.
+- `~/bllm-sandbox/usage-policy.json`, read before every call, so edits apply to running experiments:
+  `{"ceiling": 0.9, "pace": {"five_hour": 1.0}}`. `ceiling` overrides the config's. `pace` keeps a
+  window at or under its elapsed share times the factor: with 1.0 on `five_hour`, 20% after one hour,
+  40% after two, so no more than 20 points an hour. A paused call prints why and for how long.
+- `usage.py` prints the windows the last call reported; `--every 300 --log <file>` keeps a log with the pace.
 - `usage_limit_wait_s`: the longest a call waits, for the ceiling or for a hard limit, before it
   fails. The configs use 604800 (7 days), so a run waits out the weekly window instead of failing.
 

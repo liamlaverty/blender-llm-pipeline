@@ -54,6 +54,7 @@ ALLOWED_OUT = {"_stream.jsonl": 64 << 20, "_stderr.log": 1 << 20, "asset.py": 25
                "assetkit-wishlist.md": 32 << 10}
 CREDENTIAL_MARKER = b"sk-ant-"              # the prefix of every Anthropic token and key
 DEFAULT_USAGE_LIMIT_WAIT_S = 6 * 3600
+WINDOW_SECONDS = {"five_hour": 5 * 3600, "seven_day": 7 * 24 * 3600}   # the plan's usage windows
 DEFAULT_TIMEOUT_S = 1800
 _FENCE = re.compile(r"```\w*\s*\n.*?```", re.DOTALL)
 
@@ -190,12 +191,15 @@ class ClaudeCodeSDK:
         env = read_env(self.env_path)
         waited = 0.0
         while True:
-            reset = self._ceiling_reset()
-            if reset is not None:
-                wait = max(60.0, reset - time.time() + 60)
+            hold = self._usage_hold()
+            if hold is not None:
+                until, why = hold
+                wait = max(60.0, until - time.time() + 30)
                 if waited + wait > self.usage_limit_wait_s:
-                    raise _transient("plan usage is over usage_ceiling; reset is {:.0f} min away, past "
-                                     "usage_limit_wait_s".format(wait / 60), 429, "rate_limit_error")
+                    raise _transient("plan usage: {}; {:.0f} min to wait, past usage_limit_wait_s".format(why, wait / 60),
+                                     429, "rate_limit_error")
+                print("{} plan usage: {}; {} waits {:.0f} min".format(
+                    dt.datetime.now(dt.timezone.utc).strftime("%H:%MZ"), why, context["role"], wait / 60), flush=True)
                 self.sleep(wait)
                 waited += wait
                 continue
@@ -275,12 +279,32 @@ class ClaudeCodeSDK:
         self._audit(stream_path, branch, role, agent_id, loop, iteration, effort, started, finished, notes)
         return {"message": message, "usage_limit_reset": None}
 
-    # -- the usage ceiling -------------------------------------------------------------
+    # -- the usage policy: a ceiling, and a pace ---------------------------------------
 
-    def _ceiling(self):
-        """``usage_ceiling``, or ``BLLM_USAGE_CEILING`` from the environment, which wins so it can change mid-run."""
-        value = os.environ.get("BLLM_USAGE_CEILING") or self.usage_ceiling
-        return float(value) if value not in (None, "") else None
+    def _policy(self):
+        """The usage policy for the next call.
+
+        ``usage_ceiling`` from the config, overridden by ``~/bllm-sandbox/usage-policy.json``
+        (``BLLM_USAGE_POLICY`` names another file), overridden by ``BLLM_USAGE_CEILING``. The file is
+        read before every call, so a running experiment follows edits to it:
+            {"ceiling": 0.9, "pace": {"five_hour": 1.0}}
+        ``pace`` keeps a window's utilization at or under ``factor`` x the share of the window
+        that has gone by: with 1.0 on five_hour, 20% after one hour, 40% after two, and so on.
+        """
+        policy = {"ceiling": self.usage_ceiling, "pace": {}}
+        path = os.environ.get("BLLM_USAGE_POLICY") or os.path.expanduser("~/bllm-sandbox/usage-policy.json")
+        try:
+            with open(path, encoding="utf-8") as handle:
+                loaded = json.load(handle)
+            if isinstance(loaded, dict):
+                if loaded.get("ceiling") is not None:
+                    policy["ceiling"] = float(loaded["ceiling"])
+                policy["pace"] = {k: float(v) for k, v in (loaded.get("pace") or {}).items() if k in WINDOW_SECONDS}
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass                                  # no file, or a half-written one: the config's ceiling alone
+        if os.environ.get("BLLM_USAGE_CEILING"):
+            policy["ceiling"] = float(os.environ["BLLM_USAGE_CEILING"])
+        return policy
 
     @classmethod
     def _note_windows(cls, events):
@@ -292,20 +316,34 @@ class ClaudeCodeSDK:
                         cls._windows[name] = {"utilization": float(window["utilization"]),
                                               "resetsAt": float(window["resetsAt"])}
 
-    def _ceiling_reset(self):
-        """When a window at or over the ceiling resets (the latest of them), or None if calls may go ahead.
+    def _usage_hold(self):
+        """``(until, why)`` if the next call must wait for the plan's usage, else None.
 
-        A window whose reset has passed is forgotten until a call reports it again.
+        Uses the windows the last call reported. A window whose reset has passed is forgotten until
+        a call reports it again.
         """
-        ceiling = self._ceiling()
-        if ceiling is None:
-            return None
+        policy = self._policy()
         now = time.time()
+        holds = []
         with self._windows_lock:
             for name in [n for n, w in self._windows.items() if w["resetsAt"] <= now]:
                 del self._windows[name]
-            over = [w["resetsAt"] for w in self._windows.values() if w["utilization"] >= ceiling]
-        return max(over) if over else None
+            windows = dict(self._windows)
+        for name, w in windows.items():
+            used, reset = w["utilization"], w["resetsAt"]
+            if policy["ceiling"] is not None and used >= policy["ceiling"]:
+                holds.append((reset, "{} at {:.0f}%, over the {:.0f}% ceiling".format(name, 100 * used,
+                                                                                 100 * policy["ceiling"])))
+            factor = policy["pace"].get(name)
+            if factor and name in WINDOW_SECONDS:
+                length = WINDOW_SECONDS[name]
+                start = reset - length
+                allowed = factor * (now - start) / length
+                if used > allowed:
+                    holds.append((min(reset, start + used * length / factor),
+                                  "{} at {:.0f}%, ahead of the {:.0f}% pace allows now".format(name, 100 * used,
+                                                                                            100 * allowed)))
+        return max(holds) if holds else None
 
     # -- pieces -----------------------------------------------------------------------
 
