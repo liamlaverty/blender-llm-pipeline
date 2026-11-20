@@ -219,9 +219,15 @@ class ClaudeCodeSDK:
         loop = context["loop"] or "none"
         loop_hash = hashlib.sha256(loop.encode()).hexdigest()[:8]
         iteration = context["iteration"]
-        agent_id = "{}-{}-i{}-{}".format(re.sub(r"[^a-z0-9]", "", role.lower()) or "call", loop_hash,
-                                          "x" if iteration is None else "{:02d}".format(iteration), next(self._counter))
-        call_dir = os.path.join(env["SANDBOX"], "runs", env["RUN_ID"], agent_id)
+        # The counter restarts with each process, and two experiments can share loop names, so skip
+        # any call directory an earlier process already used.
+        while True:
+            agent_id = "{}-{}-i{}-{}".format(re.sub(r"[^a-z0-9]", "", role.lower()) or "call", loop_hash,
+                                              "x" if iteration is None else "{:02d}".format(iteration),
+                                              next(self._counter))
+            call_dir = os.path.join(env["SANDBOX"], "runs", env["RUN_ID"], agent_id)
+            if not os.path.exists(call_dir):
+                break
         in_dir, out_dir = os.path.join(call_dir, "in"), os.path.join(call_dir, "out")
         os.makedirs(in_dir)
         os.makedirs(out_dir)

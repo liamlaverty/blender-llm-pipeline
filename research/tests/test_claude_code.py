@@ -354,3 +354,17 @@ def test_network_leases_are_exclusive_across_processes(tmp_path):
     held.close()
     with pool.lease() as again:
         assert again in (4, 5, 6)
+
+
+def test_a_restarted_process_skips_call_directories_already_used(sandbox, monkeypatch):
+    import itertools
+    from research import claude_code
+    # A second experiment with the same loop names, or the same one after a restart, starts its
+    # counter at 1 again: it must not trip over the earlier process's call directories.
+    dirs = []
+    for _ in range(2):
+        monkeypatch.setattr(claude_code.ClaudeCodeSDK, "_counter", itertools.count(1))
+        runner = FakeRunner({"files": {"asset.py": ASSET}})
+        _client(sandbox, _sdk(sandbox, runner)).call(_request(), role="rewriter", loop="D/rep-1/villa", iteration=1)
+        dirs.append(runner.calls[0][0][4])
+    assert dirs[0] != dirs[1] and dirs[1].endswith("-2")
