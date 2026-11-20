@@ -135,7 +135,7 @@ BLLM_PYTHON=<conda env python> bash scripts/claude-sandbox/check.sh runs/<experi
 # 3a. One experiment
 caffeinate -i python -m research.experiment run research/configs/claude-sonnet-<…>.json --rewriter research.rewriter:make
 
-# 3b. Several, each as its own sequence with its own log, two at a time
+# 3b. Several, each as its own sequence with its own log, two at a time (a sequence already running is adopted)
 nohup caffeinate -i bash scripts/claude-sandbox/run-queue.sh 2 research/configs/claude-sonnet-a.json research/configs/claude-sonnet-b.json … \
     > experiments/_queue-<date>.log 2>&1 &
 

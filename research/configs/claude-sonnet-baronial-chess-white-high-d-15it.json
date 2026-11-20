@@ -1,0 +1,50 @@
+{
+  "id": "claude-sonnet-baronial-chess-white-high-d-15it",
+  "variants": [
+    "D"
+  ],
+  "repetitions": 1,
+  "briefs": [
+    "baronial_bishop_high",
+    "baronial_king_high",
+    "baronial_knight_high",
+    "baronial_pawn_high",
+    "baronial_queen_high",
+    "baronial_rook_high"
+  ],
+  "brief_dir": "research/briefs/baronial-chess-white-briefs",
+  "iterations": 15,
+  "budget_usd": 50,
+  "provider": {
+    "transport": "claude-code",
+    "timeout_s": 1800,
+    "usage_limit_wait_s": 604800,
+    "usage_ceiling": 0.9
+  },
+  "max_tokens": 24000,
+  "concurrency": 2,
+  "models": {
+    "rewriter": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "effort": "high"
+    },
+    "critic": {
+      "model": "claude-sonnet-5-5",
+      "thinking": "adaptive",
+      "max_tokens": 10000
+    }
+  },
+  "prompts": {
+    "rewriter": "local-v4-agent",
+    "critic": "v2"
+  },
+  "prices": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    }
+  }
+}

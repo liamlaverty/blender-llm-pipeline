@@ -4,7 +4,8 @@
 # Runs each config as its own sequence (run-sequence.sh, its own log in experiments/<id>/), with at
 # most <slots> running at once, starting the next as soon as one finishes. Each sequence stays
 # discrete: stop one by killing its run-sequence.sh, and re-run run-scotcity.sh or this queue to
-# resume it. Run it detached under caffeinate, from the repo root:
+# resume it. A sequence that's already running is adopted, not started again. Run it detached under
+# caffeinate, from the repo root:
 #   nohup caffeinate -i bash scripts/claude-sandbox/run-queue.sh 2 research/configs/a.json … \
 #       > experiments/_queue-<date>.log 2>&1 &
 set -uo pipefail
@@ -23,6 +24,14 @@ running() {   # prune finished sequences; print how many are still running
 }
 
 for config in "$@"; do
+  # A sequence for this config already running (started by an earlier queue or run-scotcity.sh) is
+  # adopted: it takes a slot, and isn't started twice.
+  adopted="$(pgrep -f "run-sequence.sh $config\$" | head -1)"
+  if [ -n "$adopted" ]; then
+    pids+=("$adopted")
+    echo "$(stamp) adopted $(basename "$config" .json), already running (pid $adopted)"
+    continue
+  fi
   while [ "$(running)" -ge "$SLOTS" ]; do sleep "$POLL_S"; done
   id="$(basename "$config" .json)"
   mkdir -p "experiments/$id"
