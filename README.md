@@ -2,6 +2,10 @@
 
 An [autoresearch](https://github.com/karpathy/autoresearch)-inspired pipeline to produce 3d and 2d assets for videogames, using Blender and Local LLMs via LMStudio (or anything that conforms to the Anthropic API). The application currently produceds 2D-from-3D cel-shaded dimetric sprites for a City Builder type game (think a cartoon SimCity 2000). Though it'll do cel-shaded/dimetric just now, it can be adapted without too much effort to produce styles and themes for other games if you need.
 
+Here's the pipeline using Google's Gemma-4 (quantised) to produce a newspaper office.
+
+![](README-sample-images/newspaper-office-iterations.png)
+
 Here's a petrol station produced from the pipeline:
 
 ![A cel-shaded petrol station rendered by Qwen/Gemma](README-sample-images/petrol-station.png "A petrol station, cel-shaded, rendered by the pipeline")
@@ -20,107 +24,6 @@ And here's a city built entirely with chess pieces:
 
 
 AI was used in the production of the code and assets in this repository. This readme intro was human written, but you can reasonably assume that if you're looking at a code file, it was produced by a language model (a mix of varying tiers of Claude, GLM, and Kimi).
-
-## Why'd I want this?
-
-I'm building a small economy simulator in monogame. I wanted some cel-shaded dimetric sprites to represent buildings in the simulator, and I wanted those buildings to change over time, in the way a city like Edinburgh or Glasgow has, where economic wealth had a meaningful & visible impact on the city's architecture. I searched for some open-art that fits these requirements, but couldn't find any. I'm bad at designing in Blender, but I'm OK at programming Blender through the `bpy` python features.
-
-
-## What's autoresearch?
-
-[Autoresearch](https://github.com/karpathy/autoresearch) is the process by which an AI agent is given a realistic Machine Learning training setup, and is asked to make some code change to it. It runs the model training process for five minutes; checks if the model's loss has improved; and if so, incorporates the change into the code. This process is done in a loop over and over again. The idea is that you kick this off in the evening, go to bed, and wake up with a meaninfully improved model, alongside a nice log of all the improvements made by the machine.
-
-Autoresearch works *really* well for machine learning tasks, where you've got narrowly defined measurable outcomes (like how closely your model predicts the validation data). You pull some lever in your code, and your model either improves or regresses on that metric, and you can usually see that phenomenon very early in the training run. 
-
-Karpathy's concept is that you do not touch the python code implementing the training run. You adjust the prompts you pass to the language model, and have the language model pull the levers for you & make edits to a constrained python file; and then your system auto-incorporates objectively good outcomes.
-
-## Challenges of autoresearch in 3d/2d asset generation
-
-So, aesthetics are not as objective as loss functions in machine learning. That seems self-evident. But there's still a bunch of stuff that sits in a grey area between "absolutely objective" and "entirely subjective" metrics. And we can aim to improve on those things.
-
-I've got some experience coding in Blender for 3d environments, and I know that you can pass Blender a python file describing a scene, and it'll faithfully reproduce the objects for you. See the gif below showing a python script building a couple of coloured blocks.
-
-![Demo](README-sample-images/output.gif)
-
-I know that language models, can write python files, and can do some reasoning in three dimensions (these traits are available even in smaller quantised models running on consumer hardware via LMStudio); and I know vision language models can inspect pictures, then provide feedback based on what they see. So all the components are there for me to do some research into "does autoresearch work for 3d-to-2d design tasks?".
-
-I'm interested in how autoresearch can be applied to domains with less objectively measurable outcomes than ML. There are some parts of 3d modelling which can be objectively measured. For exmaple, in the image below, it's clear that some blocks have been generated out-of-bounds. This is a yes/no result which can be measured in Blender, or in this case, we can just see the misconfigured blocks by eye.
-
-![out of bounds objects](README-sample-images/outside-bounds.png)
-
-However there's lots of the 3d asset-generation pipeline which is less objectively measurable, for exmaple, "do the windows look like they're in the right place?" is a statement that can be partly measured in Blender, but needs a visual review to confirm. See below, Blender is able to describe "yes there are windows, and they're attached where the `bpy` script described them to be", but it can't trivially determine that the windows are attached to the building in sensible places (you can write scrits to do this to some extent, but they've been brittle whenever I've seen them). A visual inspection reveals that the windows are above the roof. Sub-optimal for interior lighting conditions, to say the least!
-
-![bad windows](README-sample-images/bad-windows-preview.png)
-
-Then we start getting into some really objective stuff like "does this building suit a Scottish high-victorian era town-center office?". That's strictly outside of Blender's capabilities, but it's within the capabilities of a contemporary Vision Language Model (VLM). So we might be able to give a Blender pipeline some superpowers with a little help from a VLM. Below is a high-victorian era baronial style office block produced through the pipeline.
-
-![high victorian era office building](README-sample-images/high-victorian-era-office-building.png)
-
-It looks... I guess not bad, if you squint? I could imagine it in the distant background of a cartoon about Edinburgh.
-
-It's important to note that, I'm not looking to test the very subjective "does this brutalist building look pretty or ugly?" type questions. I don't have much faith in the aesthetic taste of a Vision Language Model, particualrly one running locally on my Mac.  In this research, I'm wanting to fill the gap at "subjectively objective" questions. 
-
-![brutalist block of flats](README-sample-images/brutalist-block.png)
-
-I also don't really need these models to be extremely high quality. I'm willing to take something that's usable as a proof-of-concept in my simulator. Then if that software ever becomes something worth paying for, I can pay some artists to do a better job. So "recognisably a building" is really my bar for success here, and that's probably low enough that a mid-tier VLM running on my Mac can achieve.
-
-## Benchmark
-
-Before doing this research, I tried the apporach of asking a local model in LMStudio for a python script to meet a defined requirement. The model was passed a short-but-detailed brief for a semi-detatched council house building in the UK, rendered in a cel-shaded "toon" style. I copy/pasted the output into Blender's scripting engine, and the result wasn't great.
-
-![alt text](README-sample-images/local-model-test.png)
-
-Turns out the model made a python error near the start of the script, meaning it whirred for a while, and created a lot of code that didn't generate a very good model. I corrected its syntax and `bpy` errors (which in fairness to the model, are very easy to make), and the rest of the script produced a model that looked like this:
-
-![alt text](README-sample-images/local-model-corrected-test.png)
-
-To be honest, much better than I'd expected (even if the windows are a bit low down). But I onlt got to this point after a fair bit of debugging & editing. So, that process returns some "okay" looking assets, but it's cumbersome, and error-prone. 
-
-As another benchmark to see where the frontier models are at, I gave `Claude Opus 5.5/Extra effort` the same brief. It took close to thirty minutes, and cost $2.50 in API usage, but it did produce this quite good asset. It does look a bit uncanny-valley, but Opus is clearly a competent model when it comes to building `bpy` scripts and 3d reasoning. 
-
-![Claude Opus 5.5 attempt shows a well rendered council house](./README-sample-images/claude-opus-attempt.png)
-
-There's obviously a cost trade-off here, I want a bunch of 2d renders from 3d models produced, and I'm not concerned about them looking quite so detailed, so I can probably produce some kind of pipeline that runs at a near-free marginal cost on my solar-powered laptop. 
-
-And that pipeline is this repository.
-
-## How does it work?
-
-Someone (ideally a human) produces a research brief for an asset which conforms to `research/briefs/_template.md`. The file should contain a simple description of the asset, an outline of its size, colours, etc, and a set of requirements which should be evaluatable with yes/no responses.
-
-Inside of `scripts/assetkit`, we've got a bunch of predefined blender functions to help the lanuage model do common tasks like rotation; placing one object on another; create primative shapes like boxes; and so on. Then there's also a few built-environment specific helpers to assist language models with awkward stuff like overhanging roofs too, which they really struggle to reason about & model in 3d space. 
-
-That brief, and a subset of assetkit functions are sent to a language model running inside LMStudio (I've been using `Qwen3.8-27b` and `Gemma-4-26b`). The model is asked to produce a python script which will describe the 3d shape in a way that conforms to blender's `bpy` subset of python. 
-
-There's a Blender container defined in `scripts/blender-docker`. An instance of this machine is instantiated in docker, and the python file is executed in that Blender container's `bpy` environment. Blender then takes four renders of the model from each cardinal direction (N/E/S/W). The model, assets, and renders are exported back to the host machine, and the container is deleted. The pipeline does some housekeeping at this point, making sure the container closed as expected, and recording everything that happened into the experiment ledger.
-
-The assets are then parsed using `research/check.py`, which is a set of checks to confirm the objective stuff was done. This includes verifying the model is within the plot outlined in the brief, and checking if the model is shorter than the simulation's expected maximum height. 
-
-The results of the check are passed back into the language model, and it's asked to modify the python file accordingly, which is then re-rendered, re-checked and re-submitted to this loop. During research & development, I had this loop run three times, but that iteration count is now bumped up to fifteen (configurable per run).
-
-Once all iterations are complete in a rep, the three most recent generated assets are passed into a judge model. The judge reads the original brief, and compares it to each of the rendered assets. The brief included a bunch of "yes/no" answerable statements like "must include three windows on each of the two floors". These "yes/no" statements help the model reduce its reasoning cost (they're running on my home machine, so I've not got massive reasoning budget here). The judge scores the asset, and selects a best result from the three. The full three iteration cycle is then re-run in a new repetition, so there's multiple groups to be chosen from.
-
-All six asset sets are then staged for human approval. There's a review site (screenshot below) which allows me to look through all of the generated assets and see which is closest to the brief, and best suited to the simulation. 
-
-![review site example showing the steel house](README-sample-images/review-site.png)
-
-I've so far done batches of 20-30 assets, so there's a bunch of stuff to look through and approve here. Once the set of 30 approved images is chosen, there's an export step run, which produces a series of 2d dimetric sprites to be loaded into the simulation (which is a monogame in a private repo elsewhere). Generated assets and sizes are previewed below:
-
-![The steel house ready for import into a monogame](README-sample-images/steel-house-preview.png)
-
-
-**A note on security**
-
-Having the models produce python code, and then executing it in blender is a bit risky, so the repository also contains a `scripts/harness/contract.py`, which attempts to block code that looks like it's trying to escape Blender (like filesystem walks). That code isn't perfect, it's just there to be a low-cost defense against a model anihalating the host by accident. I'm pretty sure something like Mythos/Astra would be able to craft an exploit for this harness if it were asked to. I also run this app in a containerised setup, so the parts that execute python are inside of a disposable host machine. Ideally will move it into `openshell` if I do any further research here.
-
-**Running with Claude instead**
-
-An experiment can send its model calls to Claude Sonnet instead of LM Studio. Each call runs as a `claude -p` agent in its own locked-down Docker container, which can reach only Anthropic's API and write only its own output folder. 
-
-## Results
-
-So, obviously they all look like they're gen-AI produced assets. Windows are all over the place, and 
-
 
 ---
 
