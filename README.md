@@ -42,13 +42,13 @@ I've got some experience coding in Blender for 3d environments, and I know that 
 
 ![Demo](README-sample-images/output.gif)
 
-I know that language models, can write python files, and can do some mediocre reasoning in three dimensions (these traits are available even in smaller quantised models running on consumer hardware via LMStudio); and I know vision language models can inspect pictures, then provide feedback based on what they see. So all the components are there for me to do some research into "does autoresearch work for 3d-to-2d design tasks?".
+I know that language models, can write python files, and can do some reasoning in three dimensions (these traits are available even in smaller quantised models running on consumer hardware via LMStudio); and I know vision language models can inspect pictures, then provide feedback based on what they see. So all the components are there for me to do some research into "does autoresearch work for 3d-to-2d design tasks?".
 
 I'm interested in how autoresearch can be applied to domains with less objectively measurable outcomes than ML. There are some parts of 3d modelling which can be objectively measured. For exmaple, in the image below, it's clear that some blocks have been generated out-of-bounds. This is a yes/no result which can be measured in Blender, or in this case, we can just see the misconfigured blocks by eye.
 
 ![out of bounds objects](README-sample-images/outside-bounds.png)
 
-However there's lots of the 3d asset-generation pipeline which is less objectively measurable, for exmaple, "do the windows look like they're in the right place?" is a statement that can be partly measured in Blender, but needs a visual review to confirm. See below, Blender is able to describe "yes there are windows, and they're attached where the `bpy` script described them to be", but it can't (trivially) determine that the windows are attached to the building in sensible places. A visual inspection reveals that the windows are above the roof. Sub-optimal for interior lighting conditions, to say the least.
+However there's lots of the 3d asset-generation pipeline which is less objectively measurable, for exmaple, "do the windows look like they're in the right place?" is a statement that can be partly measured in Blender, but needs a visual review to confirm. See below, Blender is able to describe "yes there are windows, and they're attached where the `bpy` script described them to be", but it can't trivially determine that the windows are attached to the building in sensible places (you can write scrits to do this to some extent, but they've been brittle whenever I've seen them). A visual inspection reveals that the windows are above the roof. Sub-optimal for interior lighting conditions, to say the least!
 
 ![bad windows](README-sample-images/bad-windows-preview.png)
 
@@ -58,11 +58,11 @@ Then we start getting into some really objective stuff like "does this building 
 
 It looks... I guess not bad, if you squint? I could imagine it in the distant background of a cartoon about Edinburgh.
 
-It's important to note that, I'm not looking to test the very subjective "does this brutalist building look pretty or ugly?" type questions. I don't have much faith in the aesthetic taste of a Vision Language Model.  I'm wanting to fill the gap at "subjectively objective" questions. 
+It's important to note that, I'm not looking to test the very subjective "does this brutalist building look pretty or ugly?" type questions. I don't have much faith in the aesthetic taste of a Vision Language Model, particualrly one running locally on my Mac.  In this research, I'm wanting to fill the gap at "subjectively objective" questions. 
 
 ![brutalist block of flats](README-sample-images/brutalist-block.png)
 
-I also don't really need these models to be extremely high quality. I'm willing to take something that's usable as a proof-of-concept in my simulator. So "recognisably a building" is really my bar for success here, and that's probably low enough that a mid-tier VLM running on my Mac can achieve.
+I also don't really need these models to be extremely high quality. I'm willing to take something that's usable as a proof-of-concept in my simulator. Then if that software ever becomes something worth paying for, I can pay some artists to do a better job. So "recognisably a building" is really my bar for success here, and that's probably low enough that a mid-tier VLM running on my Mac can achieve.
 
 ## Benchmark
 
@@ -70,7 +70,7 @@ Before doing this research, I tried the apporach of asking a local model in LMSt
 
 ![alt text](README-sample-images/local-model-test.png)
 
-Turns out the model made a python error near the start of the script, meaning it whirred for a while, and created a lot of code that didn't generate a very good model. I corrected its syntax and `bpy` errors (which in fairness to the model are very easy to make), and the rest of the script produced a model that looked like this:
+Turns out the model made a python error near the start of the script, meaning it whirred for a while, and created a lot of code that didn't generate a very good model. I corrected its syntax and `bpy` errors (which in fairness to the model, are very easy to make), and the rest of the script produced a model that looked like this:
 
 ![alt text](README-sample-images/local-model-corrected-test.png)
 
@@ -111,13 +111,11 @@ I've so far done batches of 20-30 assets, so there's a bunch of stuff to look th
 
 **A note on security**
 
-Having the models produce python code, and then executing it in blender is a bit risky, so the repository also contains a `scripts/harness/contract.py`, which attempts to block code that looks like it's trying to escape Blender (like filesystem walks). That code isn't perfect, it's just there to be a low-cost defense against a model anihalating the host by accident. I'm pretty sure something like Mythos/Astra would be able to craft an exploit for this harness if it were asked to. I also run this app in a container, and ideally will move it into `openshell` if I do any further research here.
+Having the models produce python code, and then executing it in blender is a bit risky, so the repository also contains a `scripts/harness/contract.py`, which attempts to block code that looks like it's trying to escape Blender (like filesystem walks). That code isn't perfect, it's just there to be a low-cost defense against a model anihalating the host by accident. I'm pretty sure something like Mythos/Astra would be able to craft an exploit for this harness if it were asked to. I also run this app in a containerised setup, so the parts that execute python are inside of a disposable host machine. Ideally will move it into `openshell` if I do any further research here.
 
 **Running with Claude instead**
 
-An experiment can send its model calls to Claude Sonnet instead of LM Studio. Each call runs as a `claude -p` agent in its own locked-down Docker container, which can reach only Anthropic's API and write only its own output folder. [SANDBOX.md](SANDBOX.md) explains how it works, what it protects against, and how to run it.
-
-
+An experiment can send its model calls to Claude Sonnet instead of LM Studio. Each call runs as a `claude -p` agent in its own locked-down Docker container, which can reach only Anthropic's API and write only its own output folder. 
 
 ## Results
 
